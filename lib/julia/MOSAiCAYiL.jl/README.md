@@ -27,12 +27,19 @@ julia --project=. -e 'using Pkg; Pkg.instantiate(); using MOSAiCAYiL'
 
 ## Data
 
-Day directories come from the lazy Zenodo artifact
-[10.5281/zenodo.10491362](https://doi.org/10.5281/zenodo.10491362)
-(`ayil_config_input_results`). `MOSAiCAYiL.data_root()` defaults to
-`MOSAiCAYiL.artifact_root()` (installs on first use, not at load).
-`MOSAiCAYiL.data_available()` is true when that artifact is already on disk; it
-does not download. A local tree is `data_root(; root = "...")` or
+Day directories originate from
+[Zenodo record 10.5281/zenodo.10491362](https://doi.org/10.5281/zenodo.10491362)
+and are stored as the lazy `ayil_config_input_results` artifact.
+`MOSAiCAYiL.data_root()` defaults to `MOSAiCAYiL.artifact_root()`, which
+installs on first use, not at package load. `MOSAiCAYiL.data_available()`
+checks whether the artifact is already on disk without downloading it.
+
+The default source is a tarball in the
+[GitHub data release](https://github.com/jbphyswx/MOSAiC_AYiL/releases/tag/ayil-data-v1).
+If that install fails, the package downloads the original Zenodo ZIP, verifies both hashes,
+and unpacks it with `unzip`. `unzip` is required only for this fallback.
+The optional `gen/build_data_artifact.jl` script can prepopulate the cache.
+A local tree is `data_root(; root = "...")` or
 `testbed_forcing(c; root = "...")`.
 
 ```julia

@@ -30,11 +30,42 @@ function _artifact_hash()
     return Artifacts.artifact_hash(ARTIFACT_NAME, _artifacts_toml())
 end
 
+function _artifact_from_zip(zip)
+    isnothing(Sys.which("unzip")) && error("Installing the AYiL data requires `unzip` on PATH")
+    return Pkg.Artifacts.create_artifact() do dir
+        run(pipeline(`unzip -q -o $zip -d $dir`; stdout = devnull))
+        entries = readdir(dir)
+        length(entries) == 1 && isdir(joinpath(dir, only(entries))) ||
+            error("Expected one top-level directory in the Zenodo ZIP")
+        inner = joinpath(dir, only(entries))
+        for name in readdir(inner)
+            mv(joinpath(inner, name), joinpath(dir, name))
+        end
+        rm(inner)
+    end
+end
+
+function _install_zenodo_zip(hash, source)
+    mktempdir() do dir
+        zip = joinpath(dir, "$ARTIFACT_NAME.zip")
+        @info "Downloading AYiL data from Zenodo" url = source["url"]
+        Downloads.download(source["url"], zip)
+        sha256 = bytes2hex(open(SHA.sha256, zip))
+        sha256 == source["sha256"] ||
+            error("Zenodo ZIP SHA-256 mismatch: expected $(source["sha256"]), got $sha256")
+        @info "Unpacking verified AYiL data"
+        installed_hash = _artifact_from_zip(zip)
+        installed_hash == hash ||
+            error("Zenodo artifact tree hash mismatch: expected $hash, got $installed_hash")
+    end
+end
+
 """
     artifact_root()
 
 The lazy `$ARTIFACT_NAME` directory (Zenodo 10.5281/zenodo.10491362, ~911 MB).
-Downloads on first use, not at package load.
+Installs the Julia tar artifact on first use, not at package load. If that
+fails, downloads and verifies the original Zenodo ZIP.
 """
 function artifact_root()
     hash = _artifact_hash()
@@ -42,7 +73,18 @@ function artifact_root()
         "The `$ARTIFACT_NAME` artifact is not bound in $(_artifacts_toml()). \
          Run `gen/build_data_artifact.jl`.",
     )
-    LazyArtifacts.ensure_artifact_installed(ARTIFACT_NAME, _artifacts_toml())
+    if !Artifacts.artifact_exists(hash)
+        try
+            LazyArtifacts.ensure_artifact_installed(ARTIFACT_NAME, _artifacts_toml())
+        catch err
+            meta = Artifacts.artifact_meta(ARTIFACT_NAME, _artifacts_toml())
+            source = get(meta, "zenodo_zip", nothing)
+            isnothing(source) && rethrow()
+            @warn "Julia artifact install failed; trying the Zenodo ZIP" exception =
+                (err, catch_backtrace())
+            _install_zenodo_zip(hash, source)
+        end
+    end
     return Artifacts.artifact_path(hash)
 end
 

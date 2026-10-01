@@ -3,5 +3,9 @@ git-tree-sha1 = "2a17c5cd9f30dc0e65354a1cf5a07d0c2da7e42b"
 lazy = true
 
     [[ayil_config_input_results.download]]
+    sha256 = "099356357998049b69548a670f8cb3521a3ba610f3b32dfeffc0065905a5d1f5"
+    url = "https://github.com/jbphyswx/MOSAiC_AYiL/releases/download/ayil-data-v1/ayil_config_input_results-2a17c5cd.tar.gz"
+
+[ayil_config_input_results.zenodo_zip]
     sha256 = "a15ac7ab0f7f1ccdb1d51d1359af4a96398a4d3d9e3eeb598c267cf9333663a0"
     url = "https://zenodo.org/api/records/10491362/files/ayil_config_input_results.zip/content"

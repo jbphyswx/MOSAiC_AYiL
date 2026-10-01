@@ -1,11 +1,10 @@
 """
     build_data_artifact.jl
 
-Fetch the MOSAiC AYiL model configuration and results from Zenodo, bind it as a
-lazy artifact, and print the resulting `Artifacts.toml` entry.
+Fetch the MOSAiC AYiL model configuration and results from Zenodo and populate
+the local artifact cache. Normal package use installs this artifact on first use.
 
-Run once; the entry it prints is what ships in `Artifacts.toml`, after which the
-package downloads the data on first use and nobody needs to run this again.
+This script is useful for manually preparing a cache on a machine.
 
     julia --project=gen -e 'include("gen/build_data_artifact.jl"); build_data_artifact()'
 
@@ -14,14 +13,14 @@ Zenodo record 10.5281/zenodo.10491362, CC-BY-4.0:
 Arctic boundary layer and clouds during the MOSAiC drift".
 """
 
-using Pkg: Pkg
-using SHA: SHA
+using Artifacts: Artifacts
 using Downloads: Downloads
+using MOSAiCAYiL: MOSAiCAYiL
+using SHA: SHA
 
 const NAME = "ayil_config_input_results"
 const URL = "https://zenodo.org/api/records/10491362/files/ayil_config_input_results.zip/content"
-# The record's published size. The sha256 computed below is what future downloads
-# are verified against; this only catches a truncated fetch here.
+# The record's published size. The SHA-256 below verifies the downloaded bytes.
 const SIZE_BYTES = 910_740_303
 
 artifacts_toml() = joinpath(dirname(@__DIR__), "Artifacts.toml")
@@ -29,10 +28,8 @@ artifacts_toml() = joinpath(dirname(@__DIR__), "Artifacts.toml")
 """
     build_data_artifact(; zip = joinpath(tempdir(), "\$NAME.zip"), keep_zip = true)
 
-Download (unless `zip` already holds the right bytes), hash, unpack and bind.
-
-The zip carries a single top-level directory; day directories are lifted to the
-artifact root so the artifact *is* the data root.
+Download (unless `zip` already holds the right number of bytes), verify, unpack,
+and check the content hash against `Artifacts.toml`.
 """
 function build_data_artifact(;
     zip::AbstractString = joinpath(tempdir(), "$NAME.zip"),
@@ -48,37 +45,12 @@ function build_data_artifact(;
     end
 
     sha256 = bytes2hex(open(SHA.sha256, zip))
-    @info "sha256" sha256
-
-    # `create_artifact` hands us an empty directory and returns the tree hash of
-    # whatever we leave in it. The record is a zip, so `Pkg`'s tar-based `unpack`
-    # cannot read it.
-    hash = Pkg.Artifacts.create_artifact() do dir
-        @info "unpacking into" dir
-        run(pipeline(`unzip -q -o $zip -d $dir`; stdout = devnull))
-        entries = readdir(dir)
-        if length(entries) == 1 && isdir(joinpath(dir, entries[1]))
-            inner = joinpath(dir, entries[1])
-            for name in readdir(inner)
-                mv(joinpath(inner, name), joinpath(dir, name))
-            end
-            rm(inner)
-            @info "lifted" from = entries[1] days = length(readdir(dir))
-        end
-    end
-    @info "artifact created" hash path = Pkg.Artifacts.artifact_path(hash)
-
-    Pkg.Artifacts.bind_artifact!(
-        artifacts_toml(),
-        NAME,
-        hash;
-        download_info = [(URL, sha256)],
-        lazy = true,
-        force = true,
-    )
-    @info "bound into $(artifacts_toml())"
+    meta = Artifacts.artifact_meta(NAME, artifacts_toml())
+    sha256 == meta["zenodo_zip"]["sha256"] || error("Zenodo ZIP SHA-256 mismatch")
+    hash = MOSAiCAYiL._artifact_from_zip(zip)
+    hash == Artifacts.artifact_hash(NAME, artifacts_toml()) ||
+        error("Zenodo artifact tree hash mismatch: got $hash")
+    @info "artifact installed" hash path = Artifacts.artifact_path(hash)
     keep_zip || rm(zip; force = true)
-    println("\n----- Artifacts.toml -----")
-    print(read(artifacts_toml(), String))
     return nothing
 end

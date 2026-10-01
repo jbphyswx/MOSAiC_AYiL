@@ -16,8 +16,11 @@ module MOSAiCAYiL
 
 using Artifacts: Artifacts
 using Dates: Dates
+using Downloads: Downloads
 using LazyArtifacts: LazyArtifacts
 using NCDatasets: NCDatasets as NC
+using Pkg: Pkg
+using SHA: SHA
 
 include("cases.jl")
 using .Cases
