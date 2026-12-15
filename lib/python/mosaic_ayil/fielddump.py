@@ -8,13 +8,13 @@ from pathlib import Path
 
 import xarray as xr
 
-from ayil.logging_utils import human_bytes
-from ayil.fluxes import (
+from mosaic_ayil.logging_utils import human_bytes
+from mosaic_ayil.fluxes import (
     FIELDDUMP_FLUX_VARS_ZW,
     add_cell_center_fluxes,
     add_missing_fluxes,
 )
-from ayil.scalar_names import AYiL_SB3_SCALAR_LONG_NAMES, rename_scalar_variables
+from mosaic_ayil.scalar_names import AYiL_SB3_SCALAR_LONG_NAMES, rename_scalar_variables
 
 FIELDDUMP_PATTERN = re.compile(
     r"^fielddump\.(?P<ix>\d{3})\.(?P<iy>\d{3})\.(?P<exp>\d{3})\.nc$"
@@ -278,13 +278,19 @@ def merge_fielddump(
         if flux_at_cell_centers and any(n in merged for n in FIELDDUMP_FLUX_VARS_ZW):
             merged = add_cell_center_fluxes(merged, flux_vars=FIELDDUMP_FLUX_VARS_ZW)
 
+    tile_indices = [parse_tile_index(p) for p in paths]
+    n_ix = len({ix for ix, _ in tile_indices})
+    n_iy = len({iy for _, iy in tile_indices})
     merged.attrs.update(
         {
             "source": "DALES fielddump",
             "run_dir": str(run_dir),
             "expnr": expnr,
             "n_tiles": len(paths),
-            "decomposition": "y-only (40 ranks × 8 cells)",
+            "decomposition": (
+                f"{n_ix} × {n_iy} tiles (x × y) of "
+                f"{merged.sizes['x'] // n_ix} × {merged.sizes['y'] // n_iy} cells"
+            ),
         }
     )
     return merged

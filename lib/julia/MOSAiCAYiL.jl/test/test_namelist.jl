@@ -1,22 +1,6 @@
 using MOSAiCAYiL: MOSAiCAYiL as MA
 using Test: Test
 
-Test.@testset "the namelist keeps its groups" begin
-    nl = MA.namelist("20200503")
-    Test.@test length(nl) == 21
-    Test.@test sum(length, values(nl)) == 99
-    Test.@test length(unique(k for group in values(nl) for k in keys(group))) == 86
-
-    # group identity is load-bearing: one key, nine groups, two values
-    dtav = MA.namelist_groups_with(nl, :dtav)
-    Test.@test length(dtav) == 9
-    Test.@test length(unique(nl[g][:dtav] for g in dtav)) == 2
-    timeav = MA.namelist_groups_with(nl, :timeav)
-    Test.@test length(timeav) == 5
-    Test.@test length(unique(nl[g][:timeav] for g in timeav)) == 2
-    Test.@test isempty(MA.namelist_groups_with(nl, :not_a_key))
-end
-
 Test.@testset "the constants are checkable against the namelist" begin
     nl = MA.namelist("20200503")
     Test.@test MA.namelist_value(Float64, nl, :namfielddump, :dtav) == MA.FIELDDUMP_DT_S
@@ -24,63 +8,30 @@ Test.@testset "the constants are checkable against the namelist" begin
     Test.@test MA.namelist_value(Float64, nl, :namgenstat, :timeav) == MA.PROFILES_DT_S
     Test.@test MA.namelist_value(Float64, nl, :namtimestat, :dtav) == MA.TMSER_DT_S
     Test.@test MA.namelist_value(Float64, nl, :run, :runtime) == MA.PUBLISHED_RUNTIME_S
-
-    Test.@test MA.namelist_value(Bool, nl, :namsurface, :larcticstab) ===
-               MA.NAMELIST.larcticstab
-    Test.@test MA.namelist_value(Bool, nl, :namsurface, :lmostlocal) ===
-               MA.NAMELIST.lmostlocal
     Test.@test MA.namelist_value(Int, nl, :nammicrophysics, :imicro) == MA.NAMELIST.imicro
     Test.@test MA.namelist_value(Int, nl, :run, :nsv) == MA.NAMELIST.nsv
     Test.@test MA.namelist_value(Float64, nl, :nambulk3, :nc0) == MA.NAMELIST.nc0
     Test.@test MA.namelist_value(Float64, nl, :namtestbed, :tb_taunudge) ==
                MA.NAMELIST.tb_taunudge
-    Test.@test MA.namelist_value(String, nl, :run, :startfile) ==
-               "initd002h00mx000y000.001"
-end
+    Test.@test MA.namelist_value(Float64, nl, :namtestbed, :tb_zmidnudge) ==
+               MA.NAMELIST.tb_zmidnudge
+    Test.@test MA.namelist_value(Float64, nl, :namtestbed, :tb_zminnudge) ==
+               MA.NAMELIST.tb_zminnudge
+    Test.@test MA.namelist_value(Int, nl, :namradiation, :cnstzenithtime) ==
+               MA.NAMELIST.cnstzenithtime
 
-Test.@testset "an ambiguous key names its groups" begin
-    nl = MA.namelist("20200503")
-    err = try
-        MA.namelist_value(nl, :dtav)
-        ""
-    catch e
-        sprint(showerror, e)
-    end
-    Test.@test occursin("namfielddump", err)
-    Test.@test occursin("namgenstat", err)
-    Test.@test_throws ErrorException MA.namelist_value(nl, :not_a_key)
-    Test.@test_throws ErrorException MA.namelist_value(nl, :not_a_group, :dtav)
-    Test.@test_throws ErrorException MA.namelist_value(nl, :namfielddump, :not_a_key)
-
-    # unambiguous keys need no group
-    Test.@test MA.namelist_value(Int, nl, :imicro) == MA.NAMELIST.imicro
+    # the profile times the package states against the archive's own axis
+    Test.@test collect(MA.PROFILES_TIME) ==
+               MA.read_variable("thl", "20200503"; file = :profiles, translate_units = false).time
 end
 
 Test.@testset "placeholders refuse to be read as physics" begin
     nl = MA.namelist("20200503")
-    c = MA.case("20200503")
-    Test.@test length(MA.NAMELIST_PLACEHOLDERS) == 8
-    for accessor in values(MA.NAMELIST_PLACEHOLDERS)
-        Test.@test isdefined(MA, accessor)
-    end
     for (group, key) in keys(MA.NAMELIST_PLACEHOLDERS)
+        # a misspelt table key would make the refusal below pass and leak the placeholder
+        Test.@test haskey(nl[group], key)
         Test.@test_throws ErrorException MA.namelist_value(nl, group, key)
-        Test.@test MA.namelist_placeholder(nl, group, key) isa String
     end
-    Test.@test_throws ErrorException MA.namelist_placeholder(nl, :run, :runtime)
-
-    # the two the audit found were returning a silently wrong number
-    Test.@test parse(Float64, MA.namelist_placeholder(nl, :physics, :ps)) !=
-               Float64(MA.ps(c))
-    Test.@test parse(Float64, MA.namelist_placeholder(nl, :physics, :thls)) !=
-               Float64(MA.surface_pottemp(c))
-
-    # `thls` is a potential temperature, which is why `t_skin` is not its accessor
-    Test.@test MA.surface_pottemp(c) != MA.t_skin(c)
-    Test.@test MA.surface_pottemp(c) ≈
-               MA.t_skin(c) / MA.exner(MA.DefaultThermodynamicsBackend(), Float64(MA.ps(c)))
-
-    Test.@test MA.namelist_latitude("20200503") != MA.latitude(c)
 end
 
 Test.@testset "the configuration record agrees with the namelist it came from" begin

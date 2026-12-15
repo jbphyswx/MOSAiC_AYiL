@@ -39,11 +39,11 @@ Same file; extends 3D fielddump beyond upstream variables.
 | `pressure`, `exner`, `temperature` | Thermo on cell centers (`presf`, `exnf`, `tmp0`) |
 | `wqtt`, `wthlt`, `wqlt`, `wtemp`, `wqit`, `wthvt` | Vertical fluxes at w levels |
 
-Zarr conversion (`python/ayil/`) expects these when present; see `python/README.md`.
+Zarr conversion (`lib/python/mosaic_ayil/`) expects these when present; see `lib/python/README.md`.
 
 ---
 
-## Other pipeline code (not in `MOSAiC_AYiL/src`)
+## Other pipeline code (not in `dales_ayil/src`)
 
 Slurm chunk orchestration (`scripts/lib/chunk_run.sh`, `namoptions_patch.sh`) lives in **`scripts/`** — see [scripts/README.md](../scripts/README.md) and [README.md](../README.md). That bash layer is separate from the Fortran fork but must stay consistent with **`dtav`** and **`AYiL_CHUNK_SIM_SEC`**.
 
@@ -55,4 +55,4 @@ Slurm chunk orchestration (`scripts/lib/chunk_run.sh`, `namoptions_patch.sh`) li
 ./scripts/build_dales.sh
 ```
 
-Use the resulting `MOSAiC_AYiL/build/src/dales4` on HPC and locally. Do not assume a system-wide `dales4` matches this fork.
+Use the resulting `dales_ayil/build/src/dales4` on HPC and locally. Do not assume a system-wide `dales4` matches this fork.

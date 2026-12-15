@@ -10,15 +10,18 @@ and the stability functions).
 Coefficients of the surface-layer stability functions, `modsurface.f90:1561-1657`.
 
 `arctic` holds the Grachev et al. (2007) constants `larcticstab = true` selects. The source
-notes that its ψ and φ are **not** mutually consistent there (`:1617-1621`), so the two are
-kept as DALES writes them rather than reconciled.
+notes that its ψ and φ are **not** mutually consistent (`:1617-1621`); that holds on the
+non-arctic stable branch, where the Beljaars–Holtslag ψ meets the linear φ capped at 6. Both
+are kept as DALES writes them.
 """
-const STABILITY = (;
-    businger = 16.0,
-    stable_linear = 5.0,
-    phi_cap = 6.0,
-    arctic = (; am = 5.0, ah = 5.0, bh = 5.0, ch = 3.0),
-)
+const STABILITY = let am = 5.0
+    (;
+        businger = 16.0,
+        stable_linear = 5.0,
+        phi_cap = 6.0,
+        arctic = (; am, bm = am / 6.5, ah = 5.0, bh = 5.0, ch = 3.0),
+    )
+end
 
 """
     psim(ζ; arctic_stable)
@@ -34,8 +37,7 @@ function psim(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab) where {FT
         x = (one(FT) - FT(STABILITY.businger) * ζ)^FT(0.25)
         return FT(pi) / 2 - 2 * atan(x) + log((one(FT) + x)^2 * (one(FT) + x^2) / 8)
     elseif arctic_stable
-        am = FT(STABILITY.arctic.am)
-        bm = am / FT(6.5)
+        am, bm = FT(STABILITY.arctic.am), FT(STABILITY.arctic.bm)
         bbm = ((one(FT) - bm) / bm)^(one(FT) / 3)
         x = (one(FT) + ζ)^(one(FT) / 3)
         return -3 * am / bm * (x - one(FT)) +
@@ -74,33 +76,38 @@ function psih(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab) where {FT
 end
 
 """
-    phim(ζ; arctic_stable)
+    phim(ζ; arctic_stable, stability)
 
 Local stability function for momentum (`modsurface.f90:1622-1639`).
 
-The Grachev branch is **uncapped**; the cap of 6 at `ζ ≥ 1` belongs to the non-arctic branch
-alone.
+The Grachev branch is `1 + a_m ζ (1 + ζ)^(1/3) / (1 + b_m ζ)`, which DALES writes as
+`1 + 6.5 ζ (1 + ζ)^(1/3) / (1.3 + ζ)`. It is **uncapped**; the cap of 6 at `ζ ≥ 1` belongs to
+the non-arctic branch alone.
 """
-function phim(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab) where {FT}
-    ζ < zero(FT) && return (one(FT) - FT(STABILITY.businger) * ζ)^FT(-0.25)
-    arctic_stable && return one(FT) +
-           (FT(6.5) * ζ * (one(FT) + ζ)^(one(FT) / 3)) / (FT(1.3) + ζ)
-    ζ < one(FT) && return one(FT) + FT(STABILITY.stable_linear) * ζ
-    return FT(STABILITY.phi_cap)
+function phim(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab, stability::typeof(STABILITY) = STABILITY) where {FT}
+    ζ < zero(FT) && return (one(FT) - FT(stability.businger) * ζ)^FT(-0.25)
+    if arctic_stable
+        am, bm = FT(stability.arctic.am), FT(stability.arctic.bm)
+        return one(FT) + am * ζ * (one(FT) + ζ)^(one(FT) / 3) / (one(FT) + bm * ζ)
+    end
+    ζ < one(FT) && return one(FT) + FT(stability.stable_linear) * ζ
+    return FT(stability.phi_cap)
 end
 
 """
-    phih(ζ; arctic_stable)
+    phih(ζ; arctic_stable, stability)
 
 Local stability function for heat (`modsurface.f90:1642-1659`). Uncapped on the Grachev
 branch, as [`phim`](@ref) is.
 """
-function phih(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab) where {FT}
-    ζ < zero(FT) && return (one(FT) - FT(STABILITY.businger) * ζ)^FT(-0.5)
-    arctic_stable &&
-        return one(FT) + (5 * ζ + 5 * ζ^2) / (one(FT) + 3 * ζ + ζ^2)
-    ζ < one(FT) && return one(FT) + FT(STABILITY.stable_linear) * ζ
-    return FT(STABILITY.phi_cap)
+function phih(ζ::FT; arctic_stable::Bool = SURFACE_LAYER.larcticstab, stability::typeof(STABILITY) = STABILITY) where {FT}
+    ζ < zero(FT) && return (one(FT) - FT(stability.businger) * ζ)^FT(-0.5)
+    if arctic_stable
+        ah, bh, ch = FT(stability.arctic.ah), FT(stability.arctic.bh), FT(stability.arctic.ch)
+        return one(FT) + (ah * ζ + bh * ζ^2) / (one(FT) + ch * ζ + ζ^2)
+    end
+    ζ < one(FT) && return one(FT) + FT(stability.stable_linear) * ζ
+    return FT(stability.phi_cap)
 end
 
 """
@@ -116,7 +123,7 @@ surface_virtual_pottemp(backend, θ::FT, q_tot::FT) where {FT} =
     θ * (one(FT) + (R_v(backend, FT) / R_d(backend, FT) - one(FT)) * q_tot)
 
 """
-    bulk_richardson(θ_v, θ_v_surface, z, wind_speed; grav, wind_floor)
+    bulk_richardson(θ_v, θ_v_surface, z, wind_speed; gravity, wind_floor)
 
 DALES's surface bulk Richardson number, `(g/θ_vs) z (θ_v − θ_vs) / max(|U|², 0.01)`
 (`modsurface.f90:1508-1513`). The squared wind is floored, not the wind.
@@ -217,8 +224,8 @@ functions' stated `0 ≤ ζ < 100`; it is reported, never clamped.
 This is the domain-mean solve `isurf = 2` with `lmostlocal = false` ran: one `L` for the whole
 domain, from the slab-mean level-1 state (`modsurface.f90:1507-1555`).
 
-`FT` is positional because a `where` parameter cannot be bound from keyword arguments; every
-state keyword is then checked against it.
+Every state keyword is of type `FT`, `Float64` unless given; further keywords reach
+[`obukhov_length`](@ref).
 """
 function surface_layer_fluxes(
     ::Type{FT} = Float64;

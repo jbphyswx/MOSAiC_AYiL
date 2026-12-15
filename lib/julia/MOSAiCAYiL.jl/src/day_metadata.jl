@@ -47,9 +47,8 @@ inp_fletcher_b(c) = _meta(:in_b_inucr, _day_index(c))
 
 Cloud top [m] of this day, below its [`best_simulation_top`](@ref), with no I/O.
 
-Defined on the 73 of [`best_dates`](@ref)'s 76 days whose cloud stops below the domain top;
-the other three are [`CLOUD_TOP_UNDETERMINED`](@ref) and error rather than returning the
-boundary itself.
+Defined on the [`best_dates`](@ref) whose cloud stops below the domain top. The rest are
+[`CLOUD_TOP_UNDETERMINED`](@ref), and they and any other day error.
 """
 function cloud_top(c)
     key = date_string(c)

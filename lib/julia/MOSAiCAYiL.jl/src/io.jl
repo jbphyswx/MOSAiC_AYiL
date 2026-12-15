@@ -8,11 +8,7 @@ Serialization of the testbed forcing one AYiL day is built from.
 fluxes are omitted from the file.
 """
 
-"""
-Profile fields of a forcing object, with the units they are written in.
-
-The package's own spellings, as [`SCM_IN`](@ref) gives them
-"""
+"""Profile fields of a [`testbed_forcing`](@ref) result, with the units they are written in."""
 const FORCING_PROFILE_UNITS = (;
     z = "m",
     ta = "K",

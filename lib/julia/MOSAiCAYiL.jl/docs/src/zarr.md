@@ -59,14 +59,6 @@ z.attrs                                            # source, n_tiles
 ```
 
 Axis names go into the v3 `dimension_names` field, so the Arakawa-C staggering survives the
-round trip. Zarr.jl parses that field and keeps no place for it, so the package writes it
-into `zarr.json` directly, the same read-modify-write its own v3 attribute writer uses.
+round trip.
 
 A consolidated metadata block is written too, so a reader lists the variables from one file.
-
-!!! note "Two Zarr.jl v3 limitations the package works around"
-    `consolidate_metadata` descends into `string(prefix, "/", subname)`, which is an
-    absolute key when the group sits at the store root, so it writes a block listing
-    nothing. And the consolidated reader resolves a node's attributes against a key the
-    block does not carry, so `units` comes back empty. `write_zarr` builds the block itself
-    and `open_zarr` reads it itself; both were checked against Zarr v0.10.2.

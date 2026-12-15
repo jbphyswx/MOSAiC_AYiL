@@ -19,7 +19,7 @@ cp scripts/env.example scripts/env.local
 |------|--------|----------------|
 | 1 | `check_prerequisites.sh` | Checks `cmake`, `mpif90`, `mpirun`, `rsync`, NetCDF, repo layout |
 | 2 | `bootstrap_build_tree.sh` | Ensures `CMakeLists.txt`, `findnetcdf`, `cases/standard/moduser.f90` exist |
-| 3 | `build_dales.sh` | `cmake` + `make` → `MOSAiC_AYiL/build/src/dales4` |
+| 3 | `build_dales.sh` | `cmake` + `make` → `dales_ayil/build/src/dales4` |
 | 4 | `./test/run_tests.sh` | Lightweight mock LES orchestration (default in `reproduce.sh`) |
 
 ## Script reference
@@ -46,7 +46,7 @@ cp scripts/env.example scripts/env.local
 | **`slurm_submit.sh`** | **Submit Slurm array or per-day jobs; skips complete days** |
 | `run_slurm_day.sh YYYYMMDD` | One day inside a batch job (status markers) |
 | `manual/smoke_test.sh` | **Manual** real-MPI sanity (compute node only) |
-| `clean.sh build\|runs\|all` | Remove `MOSAiC_AYiL/build` and/or `runs/` |
+| `clean.sh build\|runs\|all` | Remove `dales_ayil/build` and/or `runs/` |
 | `reproduce.sh` | Canonical chain: check → bootstrap → build → smoke |
 | `slurm/run_day.slurm` | Slurm job body (single day or array task) |
 
@@ -91,7 +91,7 @@ Defaults in `lib/slurm_defaults.sh`: single node, **64** MPI tasks, **`--mem = n
 
 **Default submit mode is chunked:** chained jobs (`--dependency=afterok`); segment length `AYiL_CHUNK_SIM_SEC` (default **1800 s** → 6 chunks/day for 10800 s; must match `namfielddump` `dtav`). Many days submit in parallel (one chain per day). Dry-run logs `n_chunks`, `ntasks`, and **per-chunk** `--time` (1/n MPI model × optional **dt profile**). Use `--no-chunked` for one job/day only if walltime covers the full day.
 
-**Fielddump + chunks (do not skip):** [docs/fielddump_and_chunking.md](../docs/fielddump_and_chunking.md). **Fortran fork:** [MOSAiC_AYiL/MOSAiC_AYiL_FORK.md](../MOSAiC_AYiL/MOSAiC_AYiL_FORK.md). Rebuild `./scripts/build_dales.sh` after `MOSAiC_AYiL` changes. Shorter chunks (300/600 s) without the fork patch yield **empty `fielddump` (`time=0`)** while `profiles` and `initdlatest` still grow.
+**Fielddump + chunks (do not skip):** [docs/fielddump_and_chunking.md](../docs/fielddump_and_chunking.md). **Fortran fork:** [dales_ayil/MOSAiC_AYIL_FORK.md](../dales_ayil/MOSAiC_AYIL_FORK.md). Rebuild `./scripts/build_dales.sh` after `dales_ayil` changes. Shorter chunks (300/600 s) without the fork patch yield **empty `fielddump` (`time=0`)** while `profiles` and `initdlatest` still grow.
 
 **Timestep vs sim time:** `sim_dt/YYYYMMDD.csv` in the repo tree (see [`sim_dt/README.md`](../sim_dt/README.md)). Bootstrap: chunks update CSVs on disk (`AYiL_SIM_DT_RECORD=1`); backfill `./scripts/dev/ingest_sim_dt.sh`. When complete: `sim_dt/.corpus_complete` + `AYiL_SIM_DT_RECORD=0` — production reads only, no runtime merge.
 
@@ -168,7 +168,7 @@ sbatch --ntasks=40 --time=08:00:00 --mem=128G \
 | `dales.log` | DALES MPI (`run_local.sh`, `run_slurm_day.sh`) |
 | `progress.log` | `run_local.sh` / `run_slurm_day.sh` — sim time % every 30 s |
 | `slurm.out` | Slurm job wrapper stdout + stderr (merged) |
-| `convert.log` | `python -m ayil.convert` |
+| `convert.log` | `python -m mosaic_ayil.convert` |
 | `smoke.log` | `smoke_test.sh` |
 
 Date list for arrays: `runs/.slurm_pending_dates`.
@@ -180,7 +180,7 @@ Outputs per day: `profiles.001.nc`, `fielddump.*.*.001.nc`, `.ayil_complete`, `d
 | Variable | Default |
 |----------|---------|
 | `MOSAiC_AYiL_ROOT` | Parent of `scripts/` |
-| `DALES_SRC` | `$MOSAiC_AYiL_ROOT/MOSAiC_AYiL` |
+| `DALES_SRC` | `$MOSAiC_AYiL_ROOT/dales_ayil` |
 | `DALES_BIN` | `$DALES_SRC/build/src/dales4` |
 | `AYiL_INPUTS` | `$MOSAiC_AYiL_ROOT/ayil_config_input_results` |
 | `AYiL_RUNS` | `$MOSAiC_AYiL_ROOT/runs` |

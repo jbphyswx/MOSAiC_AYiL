@@ -41,7 +41,14 @@ thermodynamics runs on DALES's own constants.
 """
 function ClimaAtmos_MOSAiCAYiL_params end
 
-"""Callback keywords for an AYiL run: radiation every 10 minutes, as the archive did."""
+"""
+    ClimaAtmos_MOSAiCAYiL_callback_kwargs(dt; kwargs...)
+
+`callback_kwargs` for `ClimaAtmos.AtmosSimulation` that call radiation every model step, as
+the archive did ([`RADIATION`](@ref) `timerad = 0`). `dt` is the step given to
+`AtmosSimulation`, in any form it accepts. `kwargs` are further callback keywords; a
+`dt_rad` among them sets the radiation cadence.
+"""
 function ClimaAtmos_MOSAiCAYiL_callback_kwargs end
 
 """

@@ -2,9 +2,9 @@
 
 Repo for regenerating **full 3D DALES fielddump** output from the MOSAiC “A Year in LES” Zenodo bundle ([JAMES 10.1029/2024MS004296](https://doi.org/10.1029/2024MS004296), [Zenodo 10.5281/zenodo.10491362](https://zenodo.org/records/10491362)). Zenodo ships domain-averaged profiles; volumetric `fielddump.*.*.001.nc` tiles must be reproduced by running DALES.
 
-**DALES is a fork:** all Fortran deltas from upstream are in [MOSAiC_AYiL/MOSAiC_AYiL_FORK.md](MOSAiC_AYiL/MOSAiC_AYiL_FORK.md). Slurm/fielddump rules: [docs/fielddump_and_chunking.md](docs/fielddump_and_chunking.md). Rebuild `dales4` after changing `MOSAiC_AYiL/src/`.
+**DALES is a fork:** all Fortran deltas from upstream are in [dales_ayil/MOSAiC_AYIL_FORK.md](dales_ayil/MOSAiC_AYIL_FORK.md). Slurm/fielddump rules: [docs/fielddump_and_chunking.md](docs/fielddump_and_chunking.md). Rebuild `dales4` after changing `dales_ayil/src/`.
 
-Human-oriented overview: [README.md](README.md). Script details: [scripts/README.md](scripts/README.md). Zarr post-processing: [python/README.md](python/README.md).
+Human-oriented overview: [README.md](README.md). Script details: [scripts/README.md](scripts/README.md). Zarr post-processing: [lib/python/README.md](lib/python/README.md).
 
 ## Repository layout
 
@@ -17,7 +17,7 @@ Human-oriented overview: [README.md](README.md). Script details: [scripts/README
 | `ayil_config_input_results/YYYYMMDD/` | **`namoptions` tracked in git** (edited pipeline settings). Large files (`scm_in.*.nc`, `prof.inp.*`, `*.001`, …) from [Zenodo 10.5281/zenodo.10491362](https://zenodo.org/records/10491362) on first `prepare_case`; install uses `rsync --ignore-existing` so Zenodo does not clobber existing/tracked files. Cache: `.cache/zenodo/`. |
 | `runs/YYYYMMDD/` | Run working dirs (gitignored); outputs + status marker files |
 | `sim_dt/` | Versioned **timestep vs sim time** CSVs per AYiL date (walltime); see `sim_dt/README.md` |
-| `python/ayil/` | Merge fielddump tiles → Zarr (`convert`, `fielddump`, `zarr_store`) |
+| `lib/python/mosaic_ayil/` | Merge fielddump tiles → Zarr (`convert`, `fielddump`, `zarr_store`) |
 | `test/` | Bash unit/integration tests (`./test/run_tests.sh`) |
 
 ## Agent rules (read first)
@@ -28,24 +28,24 @@ Human-oriented overview: [README.md](README.md). Script details: [scripts/README
 - **Do not weaken tests** or relax tolerances without explicit user approval.
 - **Do not claim** simulations or tests passed without running them when the change touches that path.
 - **Do not convert to Zarr** while a run is in progress — partial `fielddump` NetCDF files cause HDF read errors.
-- **Do not pip-install** Python dependencies; use the `MOSAiC_AYiL` conda env from `python/environment.yml` only.
-- **Predetermined Zarr chunks** live in `python/ayil/zarr_store.py` as constants (`FIELDDUMP_CHUNKS_*`). Do not add runtime chunk-size heuristics under the same names.
+- **Do not pip-install** Python dependencies; use the `MOSAiC_AYiL` conda env from `lib/python/environment.yml` only.
+- **Predetermined Zarr chunks** live in `lib/python/mosaic_ayil/zarr_store.py` as constants (`FIELDDUMP_CHUNKS_*`). Do not add runtime chunk-size heuristics under the same names.
 
 ## Conda environment (Python / Zarr)
 
 - **Env name:** `MOSAiC_AYiL` (override with `AYiL_CONDA_ENV` only if documented for the user).
-- **Definition:** [python/environment.yml](python/environment.yml) — **conda-forge only** (`nodefaults` channel). The `pip` entry is the conda meta-package, not permission to `pip install` packages.
+- **Definition:** [lib/python/environment.yml](lib/python/environment.yml) — **conda-forge only** (`nodefaults` channel). The `pip` entry is the conda meta-package, not permission to `pip install` packages.
 - **Create/update:**
   ```bash
-  conda env update -n MOSAiC_AYiL -f python/environment.yml
+  conda env update -n MOSAiC_AYiL -f lib/python/environment.yml
   ```
 - **Run tools:**
   ```bash
-  cd python && conda run -n MOSAiC_AYiL python -m ayil.convert runs/20200720
+  cd lib/python && conda run -n MOSAiC_AYiL python -m mosaic_ayil.convert runs/20200720
   # or: ./scripts/convert_to_zarr.sh runs/20200720  (conda wrapper only)
-  cd python && conda run -n MOSAiC_AYiL pytest -v
+  cd lib/python && conda run -n MOSAiC_AYiL pytest -v
   ```
-- **Zarr conversion logic lives in Python** (`ayil.convert`, `ayil.paths`, `ayil.fielddump`). Do not add path-resolution or progress logic to bash.
+- **Zarr conversion logic lives in Python** (`mosaic_ayil.convert`, `mosaic_ayil.paths`, `mosaic_ayil.fielddump`). Do not add path-resolution or progress logic to bash.
 - **Zarr format:** writes **Zarr v3** via `write_dataset_zarr(..., zarr_format=3)` (default); Blosc via `zarr.codecs.BloscCodec`; consolidated metadata on by default (`consolidated=True`). Merged winds (`u`, `v`, `w`) and physical microphysics names — no `u_tile_*` or raw `sv00N` in output.
 
 ## Site configuration
@@ -61,7 +61,7 @@ cp scripts/env.example scripts/env.local   # gitignored
 | Step | Command |
 |------|---------|
 | First-time verify | `./scripts/reproduce.sh` |
-| Build | `./scripts/build_dales.sh` → `MOSAiC_AYiL/build/src/dales4` |
+| Build | `./scripts/build_dales.sh` → `dales_ayil/build/src/dales4` |
 | One day (login/interactive) | `./scripts/run_local.sh 20200720` |
 | Pending days (local, serial) | `./scripts/run_local.sh --pending` |
 | Status table | `./scripts/list_cases.sh` |
@@ -111,7 +111,7 @@ From Zenodo `namoptions` (all ~190 days use the same pattern):
 | `runtime` | `10800` s | **3 h** per day (JAMES paper); `prepare_case.sh` patches staged `namoptions`. Zenodo zip still has `7200`. |
 | `trestart` | `-1` local; `0`/`−1` chunked | Local/`--no-chunked`: no restarts. Slurm chunks: `trestart=0` writes `initdlatest*` at segment end; last chunk `−1`. |
 | `namfielddump` `dtav` | `1800` s | 3D snapshots every **30 min** → **6** times per 3 h run |
-| Chunked Slurm + fielddump | See [docs/fielddump_and_chunking.md](docs/fielddump_and_chunking.md) | Default `AYiL_CHUNK_SIM_SEC=1800` matches `dtav`. Shorter chunks need [modfielddump `tnext` patch](MOSAiC_AYiL/MOSAiC_AYiL_FORK.md). Never claim fielddump works from mock chunk tests alone. |
+| Chunked Slurm + fielddump | See [docs/fielddump_and_chunking.md](docs/fielddump_and_chunking.md) | Default `AYiL_CHUNK_SIM_SEC=1800` matches `dtav`. Shorter chunks need [modfielddump `tnext` patch](dales_ayil/MOSAiC_AYIL_FORK.md). Never claim fielddump works from mock chunk tests alone. |
 | `namfielddump` `khigh` | `200` | Vertical levels in fielddump |
 | Grid | `320×320×286` (`kmax`) | MPI tiles: `fielddump.III.JJJ.001.nc` |
 
@@ -129,13 +129,13 @@ After `.ayil_complete` exists for a day:
 
 - Merges MPI tiles to `runs/YYYYMMDD/data.zarr/`.
 - Chunk preset **B** (fixed): `(time, z, y, x) = (6, 100, 80, 80)` — one time chunk = full 3 h run; x/y/z tile evenly into 320/320/200.
-- CLI: `python -m ayil.convert` — `--overwrite`, `--no-staggered`; no runtime `--chunk-mb`.
+- CLI: `python -m mosaic_ayil.convert` — `--overwrite`, `--no-staggered`; no runtime `--chunk-mb`.
 
 ## Tests
 
 ```bash
 ./test/run_tests.sh
-cd python && conda run -n MOSAiC_AYiL pytest -v
+cd lib/python && conda run -n MOSAiC_AYiL pytest -v
 ./test/run_tests.sh                 # always mock_dales4 (CI / laptop / login safe)
 # Real LES only via scripts/manual/ on a compute node — never part of run_tests.sh
 ```

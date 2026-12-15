@@ -35,8 +35,8 @@ MA.PRODUCTION_GRID
 ## Running on another column
 
 [`MOSAiCAYiL.LES_FACES`](@ref) is the grid DALES ran on, and it is the only grid this package
-owns. Feel free to provide your own grid
-```
+owns. [`MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_grid`](@ref) takes any other face vector, mesh or
+grid.
 
 [`MOSAiCAYiL.face_above_center`](@ref) snaps a height up to the face at or above it, which is
 how the hand-checked domain tops were turned into face heights:
@@ -69,5 +69,5 @@ recursion, so it recurses back to [`MOSAiCAYiL.LES_FACES`](@ref) bit for bit:
 Float32.(MA.vertical_metrics(MA.LES_CENTRES).zh) == MA.LES_FACES
 ```
 
-The direction is worth keeping straight: in DALES the **centres** are primary and the faces
-derived; in this package the faces are what is stored and the centres come back exactly.
+In DALES the **centres** are primary and the faces derived; this package stores the faces and
+recovers the centres exactly.

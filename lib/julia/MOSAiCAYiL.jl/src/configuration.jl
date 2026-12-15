@@ -14,7 +14,7 @@ Prognostic-TKE (Deardorff) subgrid closure, `modsubgrid.f90`.
 
 The namelist has **no `&NAMSUBGRID` group**, so every input is the Fortran default of
 `modsubgriddata.f90:35-51`. `cm`, `ceps`, `ce1` and `ce2` are then recomputed at init
-(`modsubgrid.f90:62-70`) and are computed here the same way rather than pinned: the declared
+(`modsubgrid.f90:62-70`) and are computed here the same way; the declared
 `cm = 0.12`, `ce1 = 0.19` and `ce2 = 0.51` are **not** what ran. `ch2` is recomputed too and
 lands back on its declared 2.0.
 
@@ -130,7 +130,8 @@ end
 """
 Sponge layer and gravity-wave damping, `modboundary.f90`.
 
-`ksp = -1` in the namelist, so the base level is [`sponge_base_level`](@ref). `rnu0` is a
+`ksp = -1` is the Fortran default (`modboundary.f90:36`), set in no namelist, so the base
+level is [`sponge_base_level`](@ref). `rnu0` is a
 module variable in no namelist (`modboundary.f90:38`), so the shortest damping timescale — the
 one at the domain top — is `1/rnu0 = 363.6 s`.
 
@@ -139,7 +140,7 @@ one at the domain top — is `1/rnu0 = 363.6 s`.
 `thl0`, `qt0` and every `sv0` at `k = kmax` to the slab mean on every call (`:199-203`).
 """
 const SPONGE = (;
-    ksp_namelist = -1,
+    ksp = -1,
     rnu0 = 2.75e-3,
     igrw_damp = 2,
     geodamptime = 7200.0,
@@ -147,12 +148,12 @@ const SPONGE = (;
 )
 
 """
-    sponge_base_level(kmax; ksp = SPONGE.ksp_namelist)
+    sponge_base_level(kmax; ksp = SPONGE.ksp)
 
-Lowest level of the sponge layer, `min(3 kmax/4, kmax - 15)` when the namelist leaves `ksp`
-at `-1` (`modboundary.f90:51-53`). Integer division, as the Fortran does it.
+Lowest level of the sponge layer, `min(3 kmax/4, kmax - 15)` when `ksp` is `-1`
+(`modboundary.f90:51-53`). Integer division, as the Fortran does it.
 """
-function sponge_base_level(kmax::Integer; ksp::Integer = SPONGE.ksp_namelist)
+function sponge_base_level(kmax::Integer; ksp::Integer = SPONGE.ksp)
     ksp == -1 || return Int(ksp)
     kmax >= 16 || error("A sponge needs kmax of at least 16, got $kmax.")
     return min(3 * kmax ÷ 4, kmax - 15)

@@ -18,7 +18,7 @@ Zenodo provides **profile-averaged** outputs; full horizontal fields require rer
 
 **[`docs/fielddump_and_chunking.md`](docs/fielddump_and_chunking.md)** — why `profiles` can look fine while `fielddump` has `time=0`, and how chunk length relates to `dtav`.
 
-**[`MOSAiC_AYiL/MOSAiC_AYiL_FORK.md`](MOSAiC_AYiL/MOSAiC_AYiL_FORK.md)** — **explicit list of Fortran changes** from upstream DALES (including `modfielddump.f90`). Rebuild with `./scripts/build_dales.sh` after pull.
+**[`dales_ayil/MOSAiC_AYIL_FORK.md`](dales_ayil/MOSAiC_AYIL_FORK.md)** — **explicit list of Fortran changes** from upstream DALES (including `modfielddump.f90`). Rebuild with `./scripts/build_dales.sh` after pull.
 
 **Do not** use `AYiL_CHUNK_SIM_SEC` &lt; **1800** unless you have rebuilt `dales4` from this repo’s `MOSAiC_AYiL` (see fork doc). Values like **300** or **600** with stock `tnext = btime + dtav` produce **empty fielddump** while the LES still runs to completion.
 
@@ -48,7 +48,7 @@ cp scripts/env.example scripts/env.local   # edit modules, paths, DALES_NPROC
 | `ayil_config_input_results/YYYYMMDD/` | `namoptions` in git; Zenodo artifacts auto-downloaded on first run |
 | `runs/` | Simulation working directories (created by scripts; gitignored) |
 | `sim_dt/` | Versioned per-day timestep vs sim-time tables for Slurm wall estimates ([README](sim_dt/README.md)) |
-| `python/` | Zarr conversion of a finished run ([README](python/README.md)) |
+| `lib/python/` | Zarr conversion of a finished run ([README](lib/python/README.md)) |
 | `lib/julia/MOSAiCAYiL.jl/` | **Julia package**: reads the archive and the 3D output, and carries the per-day facts ([README](lib/julia/MOSAiCAYiL.jl/README.md), [docs](lib/julia/MOSAiCAYiL.jl/docs/src)) |
 
 ## Run simulations locally (no Slurm)
@@ -83,7 +83,7 @@ See **[scripts/README.md](scripts/README.md)** for `sbatch` options, single-day 
 
 ```bash
 ./test/run_tests.sh                    # bash pipeline
-cd python && conda run -n MOSAiC_AYiL pytest   # Zarr conversion
+cd lib/python && conda run -n MOSAiC_AYiL pytest   # Zarr conversion
 ```
 
 ## Zarr output (after a run finishes)
@@ -92,7 +92,7 @@ cd python && conda run -n MOSAiC_AYiL pytest   # Zarr conversion
 ./scripts/convert_to_zarr.sh runs/20200720
 ```
 
-See [python/README.md](python/README.md).
+See [lib/python/README.md](lib/python/README.md).
 
 See [scripts/README.md](scripts/README.md).
 
@@ -122,7 +122,7 @@ MA.testbed_forcing(c)                                          # the ERA5 forcin
   Arakawa-C staggering (`v` on `ym`, `w` on `zm`). A day is 6.2 GB across 19 variables, so a
   horizontal level costs one strided read per tile.
 - **Zarr v3, written from Julia.** `using Zarr` adds `write_zarr`/`open_zarr`, an
-  alternative to [`scripts/convert_to_zarr.sh`](python/README.md) that needs no Python and
+  alternative to [`scripts/convert_to_zarr.sh`](lib/python/README.md) that needs no Python and
   streams a chunk-row at a time.
 - **Per-day facts with no I/O.** Latitude, skin temperatures, CCN, `scm_in` level count,
   inversion height and cloud top are committed tables looked up by date.

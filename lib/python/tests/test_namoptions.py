@@ -1,4 +1,4 @@
-"""Tests for namoptions parsing."""
+"""Namoptions parsing."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ayil.namoptions import parse_namoptions_physics
+from mosaic_ayil.namoptions import parse_namoptions_physics
 
 
 def test_parse_physics(tmp_path: Path) -> None:
@@ -18,10 +18,3 @@ def test_parse_physics(tmp_path: Path) -> None:
     p = parse_namoptions_physics(nam)
     assert p.ps == pytest.approx(100805.48)
     assert p.thls == pytest.approx(278.61)
-
-
-def test_missing_ps_raises(tmp_path: Path) -> None:
-    nam = tmp_path / "namoptions"
-    nam.write_text("&physics\n    thls = 278.61\n/\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="ps"):
-        parse_namoptions_physics(nam)

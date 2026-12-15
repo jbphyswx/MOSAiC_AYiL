@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from ayil.thermo import DalesThermoConstants, add_thermo_derivatives_for_run
+from mosaic_ayil.thermo import DalesThermoConstants, add_thermo_derivatives_for_run
 
 # Native DALES names on zw (same stagger as ``w``).
 FIELDDUMP_FLUX_VARS_ZW = (
@@ -57,18 +57,20 @@ FLUX_UNITS = {
 WTEMP_FORMULA = "wtemp = exner(zw) * wthlt + (L_v/c_p) * wqlt"
 
 
-def interface_flux_to_cell_center(da: xr.DataArray) -> xr.DataArray:
+def interface_flux_to_cell_center(da: xr.DataArray, z: xr.DataArray) -> xr.DataArray:
     """
-    Average flux on ``zw`` onto cell-center ``z``.
+    Average a flux on ``zw`` onto the cell centres ``z``.
 
-    Interior: ``0.5 * (F_k + F_{k+1})`` along ``zw``. Top: replicate top interface.
+    ``zw[k]`` is the lower face of cell ``k`` and DALES's centres are the midpoints of their
+    faces, so cell ``k`` gets ``0.5 * (F_k + F_{k+1})``; the top cell, whose upper face the
+    fielddump does not carry, takes its lower face.
     """
     if "zw" not in da.dims:
         raise ValueError(f"expected zw dimension, got dims={da.dims}")
-    if "zw" not in da.coords:
-        raise ValueError("coordinate zw required")
 
     nz = da.sizes["zw"]
+    if z.size != nz:
+        raise ValueError(f"{z.size} cell centres for {nz} faces")
     z_ax = da.dims.index("zw")
     arr = np.asarray(da.values, dtype=np.float32)
     out = np.empty_like(arr)
@@ -88,8 +90,8 @@ def interface_flux_to_cell_center(da: xr.DataArray) -> xr.DataArray:
         out[...] = arr
 
     dims = tuple("z" if d == "zw" else d for d in da.dims)
-    coords = {k: v for k, v in da.coords.items() if k != "zw"}
-    coords["z"] = ("z", np.asarray(da.coords["zw"].values))
+    coords = {k: v for k, v in da.coords.items() if "zw" not in v.dims}
+    coords["z"] = ("z", np.asarray(z.values))
     return xr.DataArray(
         out,
         dims=dims,
@@ -104,45 +106,35 @@ def interface_flux_to_cell_center(da: xr.DataArray) -> xr.DataArray:
 
 def vertical_center_to_interface(
     da: xr.DataArray,
+    zw: xr.DataArray,
     *,
     z_dim: str = "z",
     out_dim: str = "zw",
-    out_coord: xr.DataArray | None = None,
 ) -> xr.DataArray:
     """
-    Map a cell-centered vertical field to w-levels (same geometry as flux averaging).
-
-    Used for ``exner(z)`` → ``exner(zw)`` when deriving ``wtemp`` offline.
+    A cell-centred field on the faces ``zw``, interpolated linearly in height between the two
+    centres around each face, as DALES forms half-level values (``dzf``-weighted, e.g.
+    ``thetah``, ``modthermodynamics.f90:340``); the lowest face, below the lowest centre, is
+    0. ``zw`` is the face coordinate the result is labelled
+    with. Used for ``exner(z)`` → ``exner(zw)`` when deriving ``wtemp`` offline.
     """
     if z_dim not in da.dims:
         raise ValueError(f"expected {z_dim} dimension, got dims={da.dims}")
 
-    nz = da.sizes[z_dim]
+    z = np.asarray(da.coords[z_dim].values, dtype=np.float64)
+    faces = np.asarray(zw.values, dtype=np.float64)
+    # face k lies between centres k-1 and k
+    hi = np.clip(np.searchsorted(z, faces, side="right"), 1, z.size - 1)
+    lo = hi - 1
+    weight = (faces - z[lo]) / (z[hi] - z[lo])
     z_ax = da.dims.index(z_dim)
-    arr = np.asarray(da.values, dtype=np.float32)
-    out = np.empty_like(arr)
-    sl = [slice(None)] * arr.ndim
-
-    if nz >= 2:
-        for k in range(nz - 1):
-            sl_lo = sl.copy()
-            sl_hi = sl.copy()
-            sl_lo[z_ax] = k
-            sl_hi[z_ax] = k + 1
-            out[tuple(sl_lo)] = 0.5 * (arr[tuple(sl_lo)] + arr[tuple(sl_hi)])
-        sl_top = sl.copy()
-        sl_top[z_ax] = nz - 1
-        out[tuple(sl_top)] = arr[tuple(sl_top)]
-    else:
-        out[...] = arr
+    arr = np.moveaxis(np.asarray(da.values, dtype=np.float64), z_ax, -1)
+    out = np.moveaxis(arr[..., lo] + (arr[..., hi] - arr[..., lo]) * weight, -1, z_ax)
 
     dims = tuple(out_dim if d == z_dim else d for d in da.dims)
-    coords = {k: v for k, v in da.coords.items() if k != z_dim}
-    if out_coord is not None:
-        coords[out_dim] = out_coord
-    elif out_dim in da.coords:
-        coords[out_dim] = da.coords[out_dim]
-    return xr.DataArray(out, dims=dims, coords=coords, attrs=dict(da.attrs))
+    coords = {k: v for k, v in da.coords.items() if z_dim not in v.dims}
+    coords[out_dim] = (out_dim, np.asarray(zw.values))
+    return xr.DataArray(out.astype(np.float32), dims=dims, coords=coords, attrs=dict(da.attrs))
 
 
 def temperature_flux_from_thl_ql(
@@ -163,7 +155,6 @@ def _exner_on_zw_from_dataset(
     *,
     run_dir: Path | None,
     expnr: str,
-    repo_root: Path | None,
     log: logging.Logger,
 ) -> xr.DataArray:
     if "exner" in ds:
@@ -171,24 +162,10 @@ def _exner_on_zw_from_dataset(
     else:
         if run_dir is None:
             raise ValueError("exner missing and no run_dir to compute hydrostatic exner")
-        thermo = add_thermo_derivatives_for_run(
-            ds,
-            run_dir,
-            expnr=expnr,
-            repo_root=repo_root,
-            log=log,
-        )
+        thermo = add_thermo_derivatives_for_run(ds, run_dir, expnr=expnr, log=log)
         exner_z = thermo["exner"]
 
-    zw_coord = None
-    if "wthlt" in ds and "zw" in ds["wthlt"].coords:
-        zw_coord = ds["wthlt"].coords["zw"]
-    elif "w" in ds and "zw" in ds["w"].coords:
-        zw_coord = ds["w"].coords["zw"]
-
-    if exner_z.dims == ("z",):
-        return vertical_center_to_interface(exner_z, out_coord=zw_coord)
-    return vertical_center_to_interface(exner_z, out_coord=zw_coord)
+    return vertical_center_to_interface(exner_z, ds["wthlt"].coords["zw"])
 
 
 def add_missing_fluxes(
@@ -196,7 +173,6 @@ def add_missing_fluxes(
     *,
     run_dir: Path | None = None,
     expnr: str = "001",
-    repo_root: Path | None = None,
     log: logging.Logger | None = None,
 ) -> xr.Dataset:
     """
@@ -214,7 +190,6 @@ def add_missing_fluxes(
             out,
             run_dir=run_dir,
             expnr=expnr,
-            repo_root=repo_root,
             log=log,
         )
         wtemp = temperature_flux_from_thl_ql(out["wthlt"], out["wqlt"], exner_zw)
@@ -253,7 +228,7 @@ def add_cell_center_fluxes(
     for name in flux_vars:
         if name not in ds:
             continue
-        centered = interface_flux_to_cell_center(ds[name])
+        centered = interface_flux_to_cell_center(ds[name], ds.coords["z"])
         out_name = f"{name}{suffix}"
         out[out_name] = centered.assign_attrs(
             {

@@ -96,6 +96,3 @@ julia --project=gen -e 'include("gen/extract_day_scalars.jl");  write_day_scalar
 julia --project=gen -e 'include("gen/extract_day_metadata.jl"); write_day_metadata()'
 julia --project=gen -e 'include("gen/extract_cloud_tops.jl");   write_cloud_tops()'
 ```
-
-Regenerating is also how those tables are checked: the archive is fixed, so a run that leaves
-the file unchanged is the guarantee.

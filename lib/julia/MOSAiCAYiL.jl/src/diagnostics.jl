@@ -2,7 +2,8 @@
     diagnostics.jl
 
 Quantities a user asks of a finished day: the forcing tendency DALES applied, the surface
-energy budget, the resolved/subfilter split, cloud radiative effect, water paths and phase.
+energy budget, the resolved/subfilter split, TKE, top-of-atmosphere radiation, water paths,
+surface precipitation and phase.
 
 Everything here reads the published archive. The 3D fields are `fielddump.jl`.
 """
@@ -16,12 +17,10 @@ The inverse nudging timescales [1/s] DALES relaxes a column on, as
 `(; heat, moisture)` (`modtestbed.f90:1545-1560`).
 
 Both are [`nudge_ramp`](@ref) over `[z_inversion, z_inversion + ramp_depth]` times an inverse
-timescale. DALES never relaxes faster than one step, so the rate is capped at `1/dt`; and
-where the column is drier than `q_threshold` the **moisture** is relaxed *at* the step
-instead, which is why the two differ.
+timescale. DALES never relaxes faster than one step, so the rate is capped at `1/dt`; where
+the column is drier than `q_threshold`, the **moisture** rate is `1/dt`.
 
-This is the assembly [`nudging_parameters`](@ref) feeds, and it is model-agnostic: what
-consumes the result is the caller's business.
+`timescale` and `ramp_depth` default to the values [`nudging_parameters`](@ref) returns.
 """
 function dales_nudging_rate(
     z::AbstractVector{FT}, q_tot::AbstractVector{FT}, z_inversion::FT;
@@ -47,7 +46,8 @@ end
 """
     dales_forcing_tendency(; T, q_tot, u, v, targets, advection, rate)
 
-The total tendency DALES applied to a column, as `(; dT_dt, dq_dt, du_dt, dv_dt)`.
+DALES's large-scale forcing applied to a column carrying `T` and `q_tot`, as
+`(; dT_dt, dq_dt, du_dt, dv_dt)`.
 
 Each is the large-scale advection plus a relaxation toward the target profile:
 `dX/dt = −(X − X_target)·rate + dX/dt|_hadv`, with `rate` from
@@ -171,7 +171,7 @@ function flux_partition(;
     floor::Real = nonmissingtype(eltype(total))(FLUX_FRACTION_FLOOR), 
 )
     FT = nonmissingtype(eltype(total))
-    # broadcast rather than comprehend, so the (level, time) shape survives
+    # broadcast keeps the (level, time) shape
     meaningful = abs.(total) .> floor
     safe = ifelse.(meaningful, total, one(FT))
     fraction = ifelse.(meaningful, resolved ./ safe, zero(FT))
@@ -184,12 +184,10 @@ end
 Resolved, subfilter and total TKE [m²/s²] of each level and time, as
 `(; z, time, resolved, subfilter, total)`.
 
-The resolved part is `(u'² + v'² + w'²)/2` from `u2r`, `v2r` and `w2r`; the subfilter part is
-taken from `w2s`, the only component the archive carries, so `total` is a lower bound on the
-true subfilter energy rather than the whole of it.
-
-`u2r` and `v2r` sit on `zt` and `w2r`/`w2s` on `zm`, so the vertical component is
-interpolated onto the full levels before the sum.
+The resolved part is `(u'² + v'² + w'²)/2` from `u2r`, `v2r` and `w2r`; `w2r` sits on `zm` and
+is averaged onto `zt` before the sum. The subfilter part is `w2s`, which DALES accumulates as
+`⟨e12²⟩` (`modgenstat.f90:872`): the subfilter TKE of its cell-centre `e12`, filed on the `zm`
+axis (`:396`) but belonging to `zt`.
 """
 turbulence_kinetic_energy(date; root = data_root()) =
     open_archive(:profiles, date; root) do ds
@@ -213,14 +211,12 @@ function turbulence_kinetic_energy(;
     w2r::AbstractArray,
     w2s::AbstractArray,
 )
-    # the vertical variances live on the half levels; average adjacent faces onto zt
-    onto_centres(a) = (a[1:(end - 1), :] .+ a[2:end, :]) ./ 2
+    # w2r lives on the half levels; average adjacent faces onto zt
     nz = size(u2, 1)
-    w2r_c = vcat(onto_centres(w2r), w2r[end:end, :])[1:nz, :]
-    w2s_c = vcat(onto_centres(w2s), w2s[end:end, :])[1:nz, :]
+    w2r_c = vcat((w2r[1:(end - 1), :] .+ w2r[2:end, :]) ./ 2, w2r[end:end, :])[1:nz, :]
     resolved = (u2 .+ v2 .+ w2r_c) ./ 2
-    subfilter = w2s_c ./ 2
-    return (; z, time, resolved, subfilter, total = resolved .+ subfilter)
+    # w2s = ⟨e12²⟩ is the subfilter TKE e = ½⟨u''²⟩ itself, at cell centres (Heus et al. 2010, §2)
+    return (; z, time, resolved, subfilter = w2s, total = resolved .+ w2s)
 end
 
 # --- Radiation and water ------------------------------------------------------ #
@@ -233,12 +229,11 @@ Top-of-atmosphere radiative fluxes [W m⁻²] of a day, as
 
 **The clear-sky fluxes are not available.** `SW_up_ca_TOA`, `SW_dn_ca_TOA`, `LW_up_ca_TOA`
 and `LW_dn_ca_TOA` are declared in `tmser.001.nc` and are identically zero on every day, so
-no cloud radiative effect can be formed from this archive — the difference against them would
-just return the all-sky flux. `LW_dn_TOA` is zero for the physical reason that nothing shines
+no cloud radiative effect can be formed from this archive. `LW_dn_TOA` is zero for the physical reason that nothing shines
 down onto the top of the atmosphere.
 
 `SW_dn_TOA` is stored negative, and both shortwave fields are zero through the polar night.
-`net_shortwave` is their sum, which is the convention that makes it the absorbed flux.
+`net_shortwave` is their sum, the net upward flux: negative when the column absorbs.
 """
 toa_radiation(date; root = data_root()) =
     open_archive(:tmser, date; root) do ds
@@ -267,12 +262,13 @@ toa_radiation(;
 """
     water_paths(date; root)
 
-Vertically integrated water [kg m⁻²] of each species, as `(; time, total, cloud_liquid,
-rain, cloud_ice, snow, graupel, liquid, ice)`.
+Vertically integrated water [kg m⁻²] of each species, as `(; time, cloud_liquid, rain,
+cloud_ice, snow, graupel, liquid, ice, total, saturation_adjustment_liquid)`.
 
-`tmser.001.nc` carries these as slab means; `liquid` and `ice` are the two phase sums, and
-`total` is the archive's own `lwp_bar`, which is not their sum — it is the liquid path alone,
-under a name that predates the ice species.
+`tmser.001.nc` carries the species as slab means of the SB3 scalars' paths; `liquid` and
+`ice` are the two phase sums and `total` is their sum. `saturation_adjustment_liquid` is the
+archive's `lwp_bar`, the path of the saturation-adjustment liquid `ql0`
+(`modtimestat.f90:545`); `cloud_liquid` is that of the SB3 cloud-liquid scalar (`:644`).
 """
 water_paths(date; root = data_root()) =
     open_archive(:tmser, date; root) do ds
@@ -281,35 +277,41 @@ water_paths(date; root = data_root()) =
 
 function water_paths(ds::NC.NCDataset)
     raw(name) = read_variable(ds, name; file = :tmser, translate_units = false)
-    total = raw("lwp_bar")
+    cloud_liquid = raw("clwp_bar")
     return water_paths(;
-        total.time, total = total.data,
-        cloud_liquid = raw("clwp_bar").data, rain = raw("rlwp_bar").data,
+        cloud_liquid.time, cloud_liquid = cloud_liquid.data, rain = raw("rlwp_bar").data,
         cloud_ice = raw("icwp_bar").data, snow = raw("siwp_bar").data,
-        graupel = raw("giwp_bar").data,
+        graupel = raw("giwp_bar").data, saturation_adjustment_liquid = raw("lwp_bar").data,
     )
 end
 
-water_paths(;
+function water_paths(;
     time::AbstractVector,
-    total::AbstractVector,
     cloud_liquid::AbstractVector,
     rain::AbstractVector,
     cloud_ice::AbstractVector,
     snow::AbstractVector,
     graupel::AbstractVector,
-) = (;
-    time, total, cloud_liquid, rain, cloud_ice, snow, graupel,
-    liquid = cloud_liquid .+ rain, ice = cloud_ice .+ snow .+ graupel,
+    saturation_adjustment_liquid::AbstractVector,
 )
+    liquid = cloud_liquid .+ rain
+    ice = cloud_ice .+ snow .+ graupel
+    return (;
+        time, cloud_liquid, rain, cloud_ice, snow, graupel,
+        liquid, ice, total = liquid .+ ice, saturation_adjustment_liquid,
+    )
+end
 
 """
     surface_precipitation(date; root)
 
-Surface precipitation of a day, as `(; time, total, liquid, ice)`.
+Surface precipitation of a day [kg m⁻² s⁻¹], as `(; time, total, liquid, ice)`.
 
-`tmser.001.nc`'s `sfc_prec_av` is the total and `sfc_precw_av` the liquid part, so the ice
-part is their difference.
+`tmser.001.nc` carries the total twice (`modtimestat.f90:772-776`): `sfc_precw_av` as a mass
+flux in g m⁻² s⁻¹, and `sfc_prec_av` as the latent-heat flux `L_v P_liquid + L_s P_ice`
+[W m⁻²]. The two latent heats differ, so the pair gives the ice fraction of the total,
+`(sfc_prec_av/total − L_v)/(L_s − L_v)`, with DALES's `rlv` and `rlvi`, bounded to `[0, 1]`:
+the archive's `Float32` rounding can put the ratio a step outside `[L_v, L_s]`.
 """
 surface_precipitation(date; root = data_root()) =
     open_archive(:tmser, date; root) do ds
@@ -318,15 +320,28 @@ surface_precipitation(date; root = data_root()) =
 
 function surface_precipitation(ds::NC.NCDataset)
     raw(name) = read_variable(ds, name; file = :tmser, translate_units = false)
-    total = raw("sfc_prec_av")
+    mass = raw("sfc_precw_av")
     return surface_precipitation(;
-        total.time, total = total.data, liquid = raw("sfc_precw_av").data,
+        mass.time, sfc_precw_av = mass.data, sfc_prec_av = raw("sfc_prec_av").data,
     )
 end
 
-surface_precipitation(;
-    time::AbstractVector, total::AbstractVector, liquid::AbstractVector,
-) = (; time, total, liquid, ice = total .- liquid)
+function surface_precipitation(;
+    time::AbstractVector,
+    sfc_precw_av::AbstractVector,
+    sfc_prec_av::AbstractVector,
+    L_v = DALES_CONSTANTS.L_v,
+    L_s = DALES_CONSTANTS.L_s,
+)
+    FT = nonmissingtype(eltype(sfc_prec_av))
+    total = sfc_precw_av ./ FT(1000)    # g m⁻² s⁻¹ → kg m⁻² s⁻¹
+    ice = _ice_fraction.(total, sfc_prec_av, FT(L_v), FT(L_s)) .* total
+    return (; time, total, liquid = total .- ice, ice)
+end
+
+_ice_fraction(total, heat, L_v, L_s) =
+    iszero(total) ? zero(total) :
+    clamp((heat / total - L_v) / (L_s - L_v), zero(total), one(total))
 
 """Condensate at or below this is too little to partition, and the liquid fraction is zero."""
 const CONDENSATE_FLOOR = 1.0f-12
@@ -341,8 +356,8 @@ The realized liquid fraction of the condensate, `q_liq/(q_liq + q_ice)`, as
 `sv008`. The fraction is zero where the condensate is at or below `floor` rather than
 undefined.
 
-This is what the run produced; [`liquid_fraction`](@ref) is the temperature ramp the scheme
-would impose, and the two are not the same thing.
+This is the fraction the run produced; [`liquid_fraction`](@ref) is the scheme's temperature
+ramp.
 """
 phase_partition(date; root = data_root(), floor::Real = CONDENSATE_FLOOR) =
     open_archive(:profiles, date; root) do ds

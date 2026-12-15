@@ -8,7 +8,7 @@ Run [`MOSAiCAYiL.get_cloud_tops`](@ref) over the days a domain top is known for 
 
 `root` names a local tree, and defaults to the package's lazy artifact. Only the days in
 `BEST_SIMULATION_TOP_F` are written: on any other day `get_cloud_tops` falls back to the
-whole column
+whole column.
 """
 
 using MOSAiCAYiL: MOSAiCAYiL as MA

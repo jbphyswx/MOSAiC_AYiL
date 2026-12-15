@@ -2,8 +2,8 @@
     grid.jl
 
 PRODUCTION and TEST horizontal grids, the stored DALES vertical faces, a formula
-constructor that is *not* bit-identical in the stretch, and helpers for cutting and
-thinning a face vector.
+constructor that is *not* bit-identical in the stretch, DALES's vertical metrics, and its
+hydrostatic pressure.
 """
 
 """
@@ -41,9 +41,7 @@ const STRETCH = (; kT = 120, s = 0.0125, ΔzStart = 10.0, kM = 260, ΔzEnd = 185
 The 287 cell faces [m] of the DALES grid: uniform 10 m to 1220 m, geometric stretch,
 then uniform ~185 m above 7139 m.
 
-Written out because it is the same grid on all 190 days, and it is what every domain
-top and every model grid is resolved against. These are the file's own `Float32`
-values, so the literal reproduces it exactly rather than nearly.
+The same grid on all 190 days. These are the file's own `Float32` values.
 
 `zm` holds the *lower* faces, so the top one is `zh(287) = 2 zt(286) - zm(286)`. Not
 `zt[end] + 185/2`: the face recursion is unstable and leaves the thicknesses
@@ -182,7 +180,7 @@ The face at or above `z` [m]. Errors if `z` is above the top face.
 """
 function face_above_center(z, faces::AbstractVector = LES_FACES)
     k = findfirst(>=(z), faces)
-    isnothing(k) && error("$z m is above the faces top face $(last(faces)) m.")
+    isnothing(k) && error("$z m is above the top face, $(last(faces)) m.")
     return faces[k]
 end
 
@@ -265,7 +263,7 @@ is the full-level height array [`vertical_metrics`](@ref) is built from.
 The two are different quantities and neither substitutes for the other: `presf` steps
 through half-level `θ_v` over `dzh`, while `presh` starts at `ps` and steps through
 full-level `θ_v` over `dzf`. The archive's stored `presh` is the half-level one despite
-sitting on `zt`
+sitting on `zt`.
 """
 function pressure_fromztop(
     ps::FT,

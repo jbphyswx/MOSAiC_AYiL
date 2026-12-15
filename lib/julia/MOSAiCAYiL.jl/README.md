@@ -14,11 +14,9 @@ Full documentation: [`docs/src`](docs/src) — [reading](docs/src/reading.md),
 
 ![Inversion height and cloud top over the MOSAiC drift](docs/src/assets/catalog.png)
 
-## Julia version
+## Installing
 
-Use the machine default `julia` (currently 1.12.x here). Compat is
-`julia = "1.11, 1.12"`. This package is **not** pinned to `julia +1.11.9`
-(that pin is TurbulenceConvection.jl / CalibrateEDMF.jl only).
+Julia 1.11 or newer.
 
 ```bash
 cd lib/julia/MOSAiCAYiL.jl
@@ -127,8 +125,7 @@ values.
 
 `DefaultThermodynamicsBackend` is DALES's own thermodynamics, dependency-free, with every
 constant read from `DALES_CONSTANTS`. DALES uses two saturation formulations — Murphy–Koop
-in the interior, Tetens/Murray at the surface — and which applies where is part of
-reproducing the archive.
+in the interior, Tetens/Murray at the surface.
 
 ![Saturation vapour pressure](docs/src/assets/saturation.png)
 
@@ -163,9 +160,15 @@ julia --project=test test/runtests.jl
 Default tests do not load ClimaAtmos and do not hit the network. If the artifact
 is already installed, they also check all 190 days.
 
-```bash
-julia ] activate examples
-julia >  include('examples/read_the_archive.jl')
+## Example
+
+`examples/read_the_archive.jl` walks through what the package reads. From
+`lib/julia/MOSAiCAYiL.jl`, in the REPL:
+
+```julia-repl
+julia> ] activate examples
+(examples) pkg> instantiate
+julia> include("examples/read_the_archive.jl")
 ```
 
 Paper / Fortran / namelist disagreements: [`docs/src/archive.md`](docs/src/archive.md).

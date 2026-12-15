@@ -32,9 +32,9 @@ def _write_tile(
 
     ds = xr.Dataset(
         data_vars={
-            "qt": (("time", "zt", "yt", "xt"), np.random.randn(nt, nz, ny, nx).astype("f4")),
-            "ql": (("time", "zt", "yt", "xt"), np.random.randn(nt, nz, ny, nx).astype("f4")),
-            "thl": (("time", "zt", "yt", "xt"), np.random.randn(nt, nz, ny, nx).astype("f4")),
+            "qt": (("time", "zt", "yt", "xt"), (5.0e-3 + 1.0e-4 * np.random.randn(nt, nz, ny, nx)).astype("f4")),
+            "ql": (("time", "zt", "yt", "xt"), (1.0e-5 * np.abs(np.random.randn(nt, nz, ny, nx))).astype("f4")),
+            "thl": (("time", "zt", "yt", "xt"), (280.0 + np.random.randn(nt, nz, ny, nx)).astype("f4")),
             "u": (("time", "zt", "yt", "xm"), np.random.randn(nt, nz, ny, nx).astype("f4")),
             "v": (("time", "zt", "ym", "xt"), np.random.randn(nt, nz, ny, nx).astype("f4")),
             "w": (("time", "zm", "yt", "xt"), np.random.randn(nt, nz, ny, nx).astype("f4")),
@@ -54,7 +54,11 @@ def _write_tile(
 
 
 def _write_synthetic_inputs(run: Path, *, nz: int = 4) -> None:
-    """Minimal namoptions + prof.inp matching synthetic fielddump heights."""
+    """Minimal namoptions, scm_in.nc and prof.inp matching synthetic fielddump heights."""
+    xr.Dataset(
+        {"ps": (("time",), [101772.62, 101772.62]), "t_skin": (("time",), [258.775, 258.775])},
+        coords={"time": [0.0, 3600.0]},
+    ).to_netcdf(run / "scm_in.nc", engine="netcdf4")
     run.joinpath("namoptions").write_text(
         "&physics\n"
         "    ps = 100805.48\n"

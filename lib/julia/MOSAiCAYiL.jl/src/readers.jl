@@ -159,7 +159,7 @@ end
 
 Air density [kg/m³] from `scm_in` `pressure_f`, `t_local`, and `(q, ql, qi)` —
 one mutually consistent ERA5 column. Does not hydrostatically integrate from `ps`:
-`ps` and `pressure_f` are separate ERA5 fields and are not mutually hydrostatic
+`ps` and `pressure_f` are separate ERA5 fields and are not mutually hydrostatic.
 
 `T_v = T (1 + (R_v/R_d − 1) q − ql − qi)` with specific humidities; `ρ = p / (R_d T_v)`.
 The condensate is the file's own `(ql, qi)`, so nothing is re-diagnosed from saturation.

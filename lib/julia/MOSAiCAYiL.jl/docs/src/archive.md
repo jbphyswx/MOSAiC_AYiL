@@ -81,6 +81,7 @@ Four rows of 320 is 1.25 % of the domain, so a mean over it samples the slab mea
 | `dth*` tendencies as `K/kg/s` | `K/s`; they are `(L_v/(c_p Π)) dq/dt` |
 | `presh` on the `zt` axis | the **half**-level pressure |
 | fielddump `qt`/`ql` as `1e-5kg/kg` | plain `kg/kg`; the `1.0E5` applies to the legacy binary path |
+| `tmser` `sfc_precw_av` as `kg/m^2 /s` | `g/m^2/s`; `modtimestat.f90:772` writes `1000 ρ (precep_l + precep_i)` |
 | `scm_in` `q_skin` | its units and long name sit in each other's attribute |
 | `scm_in` `sv` | labelled `whatever` |
 

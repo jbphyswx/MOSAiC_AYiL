@@ -2,7 +2,7 @@
     day_scalars.jl
 
 Accessors for the committed structure-of-arrays in `generated/day_scalars.jl`.
-Lookups are `searchsortedfirst` on the sorted 190-date catalog — no I/O.
+Lookups are a [`date_index`](@ref) into the 190-date catalog — no I/O.
 """
 
 _day_index(c::MOSAiCAYiLCase) = date_index(c)

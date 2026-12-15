@@ -7,7 +7,7 @@ from pathlib import Path
 import xarray as xr
 import zarr
 
-from ayil.fielddump import fielddump_n_time, find_fielddump_tiles
+from mosaic_ayil.fielddump import fielddump_n_time, find_fielddump_tiles
 
 STAMP_ATTRS = (
     "ayil_fielddump_tiles",

@@ -62,22 +62,24 @@ MA.scm_in_levels(c), MA.inversion_height(c), MA.cloud_top(c)
 
 ## Where a fact is undefined
 
-Cloud tops exist for 73 of the 76 days a domain top is known for. On three days the cloud
-reaches that top, so no top below it exists, and asking errors:
+Cloud tops exist on the days a domain top is known for, except where the cloud reaches that
+top, leaving no top below it. The tabulated count, the day count, and the exceptions:
 
 ```@example facts
-MA.CLOUD_TOP_UNDETERMINED
+length(MA.CLOUD_TOP_M), length(MA.best_dates()), MA.CLOUD_TOP_UNDETERMINED
 ```
+
+Asking for an exception errors:
 
 ```@example facts
 try
-    MA.cloud_top("20200702")
+    MA.cloud_top(first(MA.CLOUD_TOP_UNDETERMINED))
 catch e
     e.msg
 end
 ```
 
-The 76 days themselves are [`MOSAiCAYiL.best_dates`](@ref): the days whose reference ice is
+The days themselves are [`MOSAiCAYiL.best_dates`](@ref): the days whose reference ice is
 reproducible, with the height each can be simulated to in
 [`MOSAiCAYiL.BEST_SIMULATION_TOP_F`](@ref). The filters behind that table are runnable —
 [`MOSAiCAYiL.best_z_maxs`](@ref) and [`MOSAiCAYiL.get_cloud_tops`](@ref) re-derive it from

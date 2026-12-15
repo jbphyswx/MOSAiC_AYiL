@@ -6,8 +6,7 @@ The SB3 process rates of `modbulkmicro3.f90`, on the `l_sb_classic` branch the A
 Every rate here is **pure and unlimited**: it is a function of the state at a point and
 nothing else, and it does not see the previous time level, the accumulated tendency or the
 timestep. [`sb3_limit`](@ref) is the only place a limiter lives, and it takes what it needs
-explicitly. A rate that quietly returned a limited answer would look right and be wrong, which
-is the failure this separation exists to prevent.
+explicitly.
 
 Signs are as the Fortran writes them into its `d*_*` variables. The netCDF relabelling is a
 property of the archive, not of the physics — see `MPHYS_PROCESS`.
@@ -21,9 +20,7 @@ Every rate assumes its species are present; apply [`sb3_present`](@ref) first.
 `rate` limited so it cannot move more than `available` over `dt`, in whichever direction it
 acts: `min(rate, available/dt)` for a gain and `max(rate, −available/dt)` for a loss.
 
-DALES applies this at each rate's own call site with its own `available`, which is why it is
-separate here. Passing a state snapshot to a rate and receiving a limited answer would hide
-which of the two happened.
+DALES applies this at each rate's own call site with its own `available`.
 """
 sb3_limit(rate::FT, available::FT, dt::FT) where {FT} =
     rate >= zero(FT) ? min(rate, available / dt) : max(rate, -available / dt)
@@ -35,7 +32,7 @@ The condensation–evaporation parameter `G` of a drop, `1/[(R_v T)/(D_v e_sat) 
 L/(K_t T)·(L/(R_v T) − 1)]` (`modbulkmicro3.f90:5150`, `:5295`).
 
 `L` is the latent heat of the transition: vaporisation for rain, sublimation for the ice
-species, which is why it is an argument rather than a constant.
+species.
 """
 function sb3_growth_parameter(
     T::FT, e_sat::FT, L::FT;
@@ -325,14 +322,14 @@ dn_b = −(ρπ/4) E n_a n_b (δ_0a D_a² + δ_0ab D_a D_b + δ_0b D_b²)
                         · (θ_0a v_a² − θ_0ab v_a v_b + θ_0b v_b² + σ_a² + σ_b²)^(1/2)
 ```
 
-The mass tendency takes the `k = 1` pair moments and the number tendency the `k = 0` ones,
-which is the whole reason [`sb3_collision_pair`](@ref) carries both. `E` is the process's own
-efficiency — see [`sb3_collision_efficiency`](@ref) — because the same pair collides with
-different efficiencies in different routines.
+The mass tendency takes the `k = 1` pair moments of [`sb3_collision_pair`](@ref) and the
+number tendency the `k = 0` ones. `E` is the calling process's efficiency
+([`sb3_collision_efficiency`](@ref)): the same pair collides with different efficiencies in
+different routines.
 
-The collector gains mass and the collected loses number; what becomes of the collector's
-number and the collected's mass is the calling process's business, and differs between riming,
-aggregation and conversion.
+The collector gains mass and the collected loses number. The calling process decides what
+becomes of the collector's number and the collected's mass; riming, aggregation and
+conversion differ there.
 """
 function sb3_collision_rates(
     n_a::FT, q_b::FT, n_b::FT, D_a::FT, D_b::FT, v_a::FT, v_b::FT, ρ::FT, E::FT,
@@ -399,11 +396,11 @@ this is then held between `a1` and `a2` times the Reisner (1998) estimate
 Zero unless `T < tmp_inuc` and `s_i > ssice_min`.
 
 This returns the **target**, not a tendency: DALES forms `(n_target − n_ice)/Δt` and nucleates
-only when the target is the larger, which is a bookkeeping step rather than a rate.
+only when the target is the larger.
 
 The AYiL runs overwrote `N_inuc`, `N_inuc_R` and `b_inuc_R` per day from `scm_in`, so pass
-[`inp_fletcher_n`](@ref) and [`inp_fletcher_b`](@ref) for a specific day rather than relying
-on the module defaults in [`SB3_NUCLEATION`](@ref).
+[`inp_fletcher_n`](@ref) and [`inp_fletcher_b`](@ref) for a specific day;
+[`SB3_NUCLEATION`](@ref) holds the module defaults.
 """
 function sb3_ice_nucleus_target(
     T::FT, s_ice::FT, ρ::FT;

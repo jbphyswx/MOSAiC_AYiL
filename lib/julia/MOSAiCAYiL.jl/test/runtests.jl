@@ -3,7 +3,7 @@ using MOSAiCAYiL: MOSAiCAYiL
 
 # Aqua first, before weak-dep `using`s load extensions.
 include("test_aqua.jl")
-include("test_catalog.jl")
+include('test_jet.jl')
 include("test_constants.jl")
 include("test_microphysics.jl")
 include("test_sb3_derived.jl")

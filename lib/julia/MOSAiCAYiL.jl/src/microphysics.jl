@@ -36,9 +36,9 @@ Mean particle mass `x` [kg] maps to diameter as `D = a x^b` and to fall speed as
 deposition rate divides `4π` by. `ν` and `μ` are the shape parameters of the generalised
 gamma distribution, and `σ_v` its fall-speed variance (`:328-332`).
 
-`μ = 0.33333` and `ν_rain = −0.66667` are DALES's truncated decimals and are **load-bearing**:
-at exact `1/3` and `−2/3` the rain ventilation argument `(ν + b)/μ` is exactly `−1`, a pole of
-Γ, and `aven_0r` becomes infinite.
+`μ = 0.33333` and `ν_rain = −0.66667` are DALES's truncated decimals. At exact `1/3` and
+`−2/3` the rain ventilation argument `(ν + b)/μ` is exactly `−1`, a pole of Γ, and `aven_0r`
+is infinite.
 
 Rain's bounds are `modmicrodata.f90`'s `xrmin = xcmax` and `xrmax`, not
 `modmicrodata3.f90`'s `x_hr_bmin` — those are what `integrals_bulk3` and `sedim_rain3` read.
@@ -349,9 +349,6 @@ const SB3_MELTING = (; c_rec_cc = 1.0, c_ccn_ev_c = 1.0, c_ccn_ev_r = 0.0)
 
 """
 SB3 quantities that are declared and never reach a rate, with why.
-
-Recorded because a reader comparing this configuration against the Seifert & Beheng papers
-will otherwise take them for settings that ran.
 """
 const SB3_UNUSED = (;
     a_v_cloud_ice = (; value = 0.86,

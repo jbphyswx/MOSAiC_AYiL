@@ -3,15 +3,13 @@
 
 Linear interpolation on a monotone 1D axis, with an explicit out-of-range policy.
 
-One core for every axis the package interpolates along — height, time, or a caller's own —
-so the boundary behaviour is a stated choice rather than a property of whichever helper was
-reached.
+One core for every axis the package interpolates along: height, time, or a caller's own.
 """
 
 """Supertype for the out-of-range policies of a 1D interpolant."""
 abstract type AbstractBoundaryCondition end
 
-"""Error when evaluating outside the node range. The default everywhere."""
+"""Error when evaluating outside the node range. The default of [`interpolate_1d`](@ref)."""
 struct ErrorBoundaryCondition <: AbstractBoundaryCondition end
 
 """Linear extrapolation off the end segment, outside the node range."""

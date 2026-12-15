@@ -63,7 +63,7 @@ include("ext/ParallelExt_bindings.jl")
 # Zarr extension bindings
 include("ext/ZarrExt_bindings.jl")
 
-# ClimaAtmos extension bindings (also uses Thermodynamics.jl instead of default backend)
+# ClimaAtmos extension bindings
 include("ext/ClimaAtmosExt_bindings.jl")
 
 end # module

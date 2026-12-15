@@ -49,13 +49,13 @@ using MOSAiCAYiL: MOSAiCAYiL as MA
 [MA.psim.(ζ) MA.psih.(ζ) MA.phim.(ζ) MA.phih.(ζ)]
 ```
 
-Two things about them are easy to get wrong:
+Two properties of them:
 
 - **`φ` is uncapped on the arctic branch.** The cap of 6 at `ζ ≥ 1` belongs to the non-arctic
   branch alone. Arctic `φ_m` grows without bound, while arctic `φ_h` approaches 6 from below
   and never reaches it.
 - **`ψ` and `φ` are not mutually consistent here**, which the DALES source itself notes
-  (`modsurface.f90:1617-1621`). They are kept as written rather than reconciled.
+  (`modsurface.f90:1617-1621`). This package keeps both as DALES writes them.
 
 ## The Obukhov solve
 

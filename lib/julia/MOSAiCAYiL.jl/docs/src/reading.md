@@ -82,8 +82,7 @@ MA.read_variable("dn_i_inuc", "20200503"; file = :mphys)   # m^-3 s^-1
 `mphysprofiles.001.nc` and `samptend.001.nc` carry no `rhof` of their own; the density comes
 from `profiles.001.nc`, whose `time`, `zt` and `zm` they share exactly.
 
-The open-dataset method takes the density as an argument rather than looking for one, so it
-refuses instead of quietly handing back unconverted values:
+The open-dataset method takes the density as an argument:
 
 ```julia
 NCDataset(MA.mphys_path("20200503"), "r") do ds

@@ -28,7 +28,7 @@ Sum of the solar band powers [W/m^2], DALES's `totalpower`.
 `modradfull` scales its shortwave fluxes by `sw0/totalpower`, with `sw0 = 1368.22`
 (`modraddata.f90:59`).
 """
-const SOLAR_TOTAL_POWER = 1339.889
+const SOLAR_TOTAL_POWER = 1339.889 # sum(RADIATION_BANDS.power)
 
 """
 Trace-gas volume mixing ratios the AYiL radiation used, `ckd.inp.001`'s `default_conc`.
@@ -85,8 +85,7 @@ Each gas carries `name, band, noverlap, ng, np, nt, molar_mass, default_concentr
 hk, sp, xk`, with `xk` shaped `(nt, np, ng, noverlap)` as the Fortran dimensions it. `hk` sums
 to one for every gas, which is the condition DALES stops the run on.
 
-A reader rather than a committed table: the k-distributions are 6820 numbers and nothing in
-this package computes radiation. [`RADIATION_BANDS`](@ref),
+[`RADIATION_BANDS`](@ref),
 [`TRACE_GAS_CONCENTRATIONS`](@ref) and [`RADIATION_GASES`](@ref) carry what describes the run.
 """
 function read_ckd(date; root = data_root())

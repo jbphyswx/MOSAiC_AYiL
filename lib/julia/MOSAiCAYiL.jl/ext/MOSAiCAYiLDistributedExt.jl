@@ -12,13 +12,12 @@ using Distributed: Distributed
 using MOSAiCAYiL: MOSAiCAYiL
 
 """
-    addprocs(n = Sys.CPU_THREADS - 1; load = true, kwargs...)
+    addprocs(n = max(1, Sys.CPU_THREADS - 1); load = true, kwargs...)
 
 Add `n` worker processes and load `MOSAiCAYiL` on each, returning the new worker ids.
 
-`Distributed.addprocs` alone leaves workers without the package, so every sweep over it
-would fail on the first `MOSAiCAYiL` reference. `load = false` skips that step for a caller
-loading its own module set. Extra keywords go to `addprocs` (`exeflags`, `dir`, `env`, …).
+`Distributed.addprocs` alone leaves workers without the package. `load = false` skips loading
+it, for a caller loading its own module set. Extra keywords go to `addprocs` (`exeflags`, `dir`, `env`, …).
 """
 function MOSAiCAYiL.addprocs(
     n::Integer = max(1, Sys.CPU_THREADS - 1);
@@ -66,8 +65,7 @@ end
 
 `f` applied to each of `collection` across worker processes, returning `nothing`.
 
-The results are discarded rather than gathered, so a sweep whose per-day value is large —
-a full set of profiles — does not send it back to the caller.
+The results are discarded, not sent back to the caller.
 """
 function MOSAiCAYiL.pforeach(f, collection; kwargs...)
     MOSAiCAYiL.pmap(x -> (f(x); nothing), collection; kwargs...)

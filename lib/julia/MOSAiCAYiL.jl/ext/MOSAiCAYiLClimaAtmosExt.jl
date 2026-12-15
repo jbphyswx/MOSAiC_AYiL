@@ -11,16 +11,11 @@ using ClimaAtmos: ClimaAtmos
 using Dates: Dates
 using MOSAiCAYiL: MOSAiCAYiL
 
-const CC = ClimaAtmos.CC
-const TD = ClimaAtmos.TD
-const Insolation = ClimaAtmos.Insolation
-const lazy = ClimaAtmos.lazy
-const CP = ClimaAtmos.CP
 
 MOSAiCAYiL.climaatmos_pkg_version() = Base.pkgversion(ClimaAtmos)
 
-# Linear in height, flat outside the data — the interpolation `ColumnProfiles` and
-# `interp_vertical_prof` use, as a scalar callable of `z`.
+# Linear in height, flat outside the data — the interpolation of ClimaAtmos's `ColumnProfiles` —
+# as a scalar callable of `z`.
 _column_profile(z, values) = MOSAiCAYiL.Linear1DInterpolant(
     z, values; bc = MOSAiCAYiL.NearestBoundaryCondition(),
 )
@@ -30,19 +25,16 @@ _column_profile(z, values) = MOSAiCAYiL.Linear1DInterpolant(
 """
 Which `MOSAiCAYiL.DALES_CONSTANTS` field supplies each ClimaParams parameter.
 
-The keys are ClimaParams' names, so this mapping is the whole of what is CliMA-specific
-about the DALES parameter set. It is a mapping rather than a second table of numbers so a
-correction to `DALES_CONSTANTS` cannot leave an override behind holding the old value.
+The keys are ClimaParams' names.
 
 `Thermodynamics` reads `gas_constant_dry_air` / `isobaric_specific_heat_dry_air`; RRTMGP's
-gas optics reads `molar_mass_*` / `adiabatic_exponent_dry_air` instead, so both pairs are
-set and kept consistent — the molar masses and the exponent are derived in
-[`dales_parameter_overrides`](@ref) rather than stored.
+gas optics reads `molar_mass_*` / `adiabatic_exponent_dry_air`, so both pairs are set; the
+molar masses and the exponent are derived in [`dales_parameter_overrides`](@ref).
 
 Two differences no parameter can remove: DALES holds `L_v` constant where `Thermodynamics`
 uses `L_v(T)`, so matching at `T_0` leaves CliMA 1.2% high at 260 K, 2.1% at 250 K and 4.0%
-at 230 K; and DALES's saturation vapour pressure is Tetens/Murray rather than
-Clausius–Clapeyron.
+at 230 K; and DALES's saturation vapour pressure is Murphy–Koop in the interior and
+Tetens/Murray at the surface, where `Thermodynamics` integrates Clausius–Clapeyron.
 """
 const DALES_TO_CLIMAPARAMS = (;
     gas_constant_dry_air = (:R_d, "DALES `rd`"),
@@ -85,8 +77,8 @@ function dales_parameter_overrides(::Type{FT} = Float64; constants = MOSAiCAYiL.
             "$note; from MOSAiCAYiL.DALES_CONSTANTS.$field",
         ) for (name, (field, note)) in pairs(DALES_TO_CLIMAPARAMS)
     )
-    R = CP.get_parameter_values(
-        CP.create_toml_dict(FT), "universal_gas_constant",
+    R = ClimaAtmos.CP.get_parameter_values(
+        ClimaAtmos.CP.create_toml_dict(FT), "universal_gas_constant",
     ).universal_gas_constant
     overrides["molar_mass_dry_air"] = entry(
         R / constants.R_d,
@@ -134,7 +126,7 @@ function MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_params(
     microphysics_model = ClimaAtmos.NonEquilibriumMicrophysics1M(),
     kwargs...,
 ) where {FT <: AbstractFloat}
-    toml = CP.create_toml_dict(
+    toml = ClimaAtmos.CP.create_toml_dict(
         FT;
         override_file = MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_toml_overrides(
             c;
@@ -144,8 +136,8 @@ function MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_params(
     return ClimaAtmos.ClimaAtmosParameters(toml; microphysics_model)
 end
 
-MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_callback_kwargs(; kwargs...) =
-    (; dt_rad = "10mins", kwargs...)
+MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_callback_kwargs(dt; kwargs...) =
+    (; dt_rad = dt, kwargs...)
 
 # --- Forcing ---------------------------------------------------------------- #
 
@@ -189,8 +181,7 @@ function MOSAiCAYiL.ClimaAtmosMOSAiCAYiLForcing(
     z_inv_max::Real = MOSAiCAYiL.INVERSION_SEARCH_MAX,
     q_tot_threshold::Real = MOSAiCAYiL.DRY_AIR_NUDGE_THRESHOLD,
 ) where {FT <: AbstractFloat}
-    # A positive onset height would be DALES's fixed-ramp mode, which this term
-    # does not implement; it would be silently ignored rather than honoured.
+    # A positive onset height is DALES's fixed-ramp mode, which this term does not implement.
     nudging.z_min < 0 || error(
         "`nudging.z_min = $(nudging.z_min)` asks for a fixed nudging onset \
          height. Only the diagnosed-inversion mode is implemented.",
@@ -218,14 +209,12 @@ function MOSAiCAYiL.ClimaAtmosMOSAiCAYiLForcing(
 end
 
 # A ClimaCore broadcast is pointwise over the space and never exposes the level
-# index, so a sampled profile is written level by level. The guard requires one
-# level per value and one column: for a wider geometry `length(field)` exceeds the
-# level count, and writing one column's profile into a flat index would be wrong.
+# index, so a sampled profile is written level by level, into one column only.
 function _fill_column!(field, values)
     n = length(values)
-    (CC.Spaces.nlevels(axes(field)) == n && length(field) == n) || error(
+    (ClimaAtmos.CC.Spaces.nlevels(axes(field)) == n && length(field) == n) || error(
         "The MOSAiC forcing fills a single column of $n levels; got a field with \
-         $(CC.Spaces.nlevels(axes(field))) levels and $(length(field)) points.",
+         $(ClimaAtmos.CC.Spaces.nlevels(axes(field))) levels and $(length(field)) points.",
     )
     FT = eltype(field)
     @inbounds for k in 1:n
@@ -240,11 +229,11 @@ function ClimaAtmos.external_forcing_cache(
     params,
     start_date,
 )
-    FT = CC.Spaces.undertype(axes(Y.c))
-    z = vec(Array(parent(CC.Fields.coordinate_field(Y.c).z)))
+    FT = ClimaAtmos.CC.Spaces.undertype(axes(Y.c))
+    z = vec(Array(parent(ClimaAtmos.CC.Fields.coordinate_field(Y.c).z)))
     sampled(values) = begin
         field = similar(Y.c, FT)
-        _fill_column!(field, ClimaAtmos.interp_vertical_prof(z, forcing.z, values))
+        _fill_column!(field, _column_profile(forcing.z, values).(z))
         field
     end
     scratch() = fill!(similar(Y.c, FT), zero(FT))
@@ -290,10 +279,10 @@ function ClimaAtmos.external_forcing_tendency!(
     (; ᶜT, ᶜp, ᶜq_liq) = p.precomputed
     FT = eltype(ᶜθ_l)
     thermo = ClimaAtmos.Parameters.thermodynamics_params(p.params)
-    cp_d = TD.Parameters.cp_d(thermo)
-    L_v = TD.Parameters.LH_v0(thermo)
-    R_d = TD.Parameters.R_d(thermo)
-    p_ref = TD.Parameters.p_ref_theta(thermo)
+    cp_d = ClimaAtmos.TD.Parameters.cp_d(thermo)
+    L_v = ClimaAtmos.TD.Parameters.LH_v0(thermo)
+    R_d = ClimaAtmos.TD.Parameters.R_d(thermo)
+    p_ref = ClimaAtmos.TD.Parameters.p_ref_theta(thermo)
 
     @. ᶜθ_l = (ᶜT - FT(L_v / cp_d) * ᶜq_liq) * (FT(p_ref) / ᶜp)^FT(R_d / cp_d)
     z_inv = MOSAiCAYiL.inversion_height(
@@ -308,8 +297,8 @@ function ClimaAtmos.external_forcing_tendency!(
     # timestep where the column is drier than the threshold.
     inv_τ = min(forcing.inv_τ, inv(p.dt))
     inv_τ_dry = inv(p.dt)
-    ᶜz = CC.Fields.coordinate_field(axes(Y.c)).z
-    ᶜq_tot = @. lazy(Y.c.ρq_tot / Y.c.ρ)
+    ᶜz = ClimaAtmos.CC.Fields.coordinate_field(axes(Y.c)).z
+    ᶜq_tot = @. ClimaAtmos.lazy(Y.c.ρq_tot / Y.c.ρ)
     @. ᶜinv_τ = MOSAiCAYiL.nudge_ramp(ᶜz, z_inv, z_mid) * inv_τ
     @. ᶜinv_τ_q =
         MOSAiCAYiL.nudge_ramp(ᶜz, z_inv, z_mid) *
@@ -317,9 +306,9 @@ function ClimaAtmos.external_forcing_tendency!(
 
     ClimaAtmos.nudge_uv!(Yₜ, Y, p, ᶜu_nudge, ᶜv_nudge, ᶜinv_τ)
 
-    ᶜlg = CC.Fields.local_geometry_field(Y.c)
+    ᶜlg = ClimaAtmos.CC.Fields.local_geometry_field(Y.c)
     ᶜuₕ_hadv = p.scratch.ᶜtemp_C12
-    @. ᶜuₕ_hadv = ClimaAtmos.C12(CC.Geometry.UVVector(ᶜdudt_hadv, ᶜdvdt_hadv), ᶜlg)
+    @. ᶜuₕ_hadv = ClimaAtmos.C12(ClimaAtmos.CC.Geometry.UVVector(ᶜdudt_hadv, ᶜdvdt_hadv), ᶜlg)
     @. Yₜ.c.uₕ += ᶜuₕ_hadv
 
     ᶜdTdt = p.scratch.ᶜtemp_scalar
@@ -381,30 +370,30 @@ function _column_grid(::Type{FT}, faces::AbstractVector; kwargs...) where {FT}
          $(extrema(zf)) m.",
     )
     allunique(zf) || error("Cell faces must be distinct; $(length(zf)) faces given.")
-    domain = CC.Domains.IntervalDomain(
-        CC.Geometry.ZPoint(first(zf)),
-        CC.Geometry.ZPoint(last(zf));
+    domain = ClimaAtmos.CC.Domains.IntervalDomain(
+        ClimaAtmos.CC.Geometry.ZPoint(first(zf)),
+        ClimaAtmos.CC.Geometry.ZPoint(last(zf));
         boundary_names = (:bottom, :top),
     )
     return _column_grid(
-        FT, CC.Meshes.IntervalMesh(domain, CC.Geometry.ZPoint.(zf)); kwargs...,
+        FT, ClimaAtmos.CC.Meshes.IntervalMesh(domain, ClimaAtmos.CC.Geometry.ZPoint.(zf)); kwargs...,
     )
 end
 
-_column_grid(::Type{FT}, mesh::CC.Meshes.IntervalMesh; kwargs...) where {FT} =
+_column_grid(::Type{FT}, mesh::ClimaAtmos.CC.Meshes.IntervalMesh; kwargs...) where {FT} =
     ClimaAtmos.ColumnGrid(
         FT;
-        z_elem = CC.Meshes.nelements(mesh),
-        z_max = CC.Geometry.component(CC.Meshes.domain(mesh).coord_max, 1),
+        z_elem = ClimaAtmos.CC.Meshes.nelements(mesh),
+        z_max = ClimaAtmos.CC.Geometry.component(ClimaAtmos.CC.Meshes.domain(mesh).coord_max, 1),
         z_mesh = mesh,
         kwargs...,
     )
 
-function _column_grid(::Type{FT}, grid::CC.Grids.AbstractGrid; kwargs...) where {FT}
+function _column_grid(::Type{FT}, grid::ClimaAtmos.CC.Grids.AbstractGrid; kwargs...) where {FT}
     isempty(kwargs) || error(
         "`z` is already a grid, so $(join(keys(kwargs), ", ")) cannot be applied to it.",
     )
-    built = CC.Spaces.undertype(ClimaAtmos.get_spaces(grid).center_space)
+    built = ClimaAtmos.CC.Spaces.undertype(ClimaAtmos.get_spaces(grid).center_space)
     built === FT ||
         error("`z` is a $built grid; asking for $FT would not change it.")
     return grid
@@ -414,7 +403,7 @@ end
 MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_z(grid) = vec(
     Array(
         parent(
-            CC.Fields.coordinate_field(
+            ClimaAtmos.CC.Fields.coordinate_field(
                 ClimaAtmos.get_spaces(grid).center_space,
             ).z,
         ),
@@ -429,8 +418,8 @@ MOSAiCAYiL.ClimaAtmos_MOSAiCAYiL_z(grid) = vec(
 Insolation held at a fixed zenith angle, as the reference runs did
 (`lcnstzenithtime = .true.`, `cnstzenithtime = 11` on all 190 days).
 
-`toa_flux` is Insolation.jl's `S` (beam-normal), which ClimaAtmos 0.42 writes to
-`RRTMGP.toa_sw_flux_dn` the same way `TimeVaryingInsolation` does. Polar night is
+`toa_flux` is ClimaAtmos.Insolation.jl's `S` (beam-normal), written to
+`RRTMGP.toa_sw_flux_dn` the same way ClimaAtmos's  `TimeVaryingInsolation` writes it. Polar night is
 `(eps(FT), 0)`: no incoming flux, with the positive zenith cosine RRTMGP requires.
 """
 struct ClimaAtmosMOSAiCAYiLInsolation{FT} <: ClimaAtmos.AbstractInsolation
@@ -444,10 +433,10 @@ function MOSAiCAYiL.ClimaAtmosMOSAiCAYiLInsolation(
     reference_time::Dates.DateTime = MOSAiCAYiL.reference_datetime(c),
     latitude::Real = MOSAiCAYiL.latitude(c),
     longitude::Real = MOSAiCAYiL.longitude(c),
-    insolation_params = Insolation.Parameters.InsolationParameters(FT),
+    insolation_params = ClimaAtmos.Insolation.Parameters.InsolationParameters(FT),
 ) where {FT <: AbstractFloat}
     (; S, μ) =
-        Insolation.insolation(reference_time, latitude, longitude, insolation_params)
+        ClimaAtmos.Insolation.insolation(reference_time, latitude, longitude, insolation_params)
     return μ > 0 ? ClimaAtmosMOSAiCAYiLInsolation{FT}(FT(μ), FT(S)) :
            ClimaAtmosMOSAiCAYiLInsolation{FT}(eps(FT), zero(FT))
 end
@@ -539,7 +528,7 @@ function ClimaAtmos.Setups.center_initial_condition(
     q_tot = FT(p.q_tot(z))
     q_ice = FT(p.q_ice(z))
     thermo = ClimaAtmos.Parameters.thermodynamics_params(params)
-    q_sat_liq = FT(TD.q_vap_saturation(thermo, T, ρ, TD.Liquid()))
+    q_sat_liq = FT(ClimaAtmos.TD.q_vap_saturation(thermo, T, ρ, ClimaAtmos.TD.Liquid()))
     return ClimaAtmos.Setups.physical_state(;
         T,
         ρ,
@@ -588,7 +577,7 @@ _total_liquid(
         ClimaAtmos.NonEquilibriumMicrophysics1M,
         ClimaAtmos.NonEquilibriumMicrophysics2M,
     },
-) = @. lazy((state.c.ρq_lcl + state.c.ρq_rai) / state.c.ρ)
+) = @. ClimaAtmos.lazy((state.c.ρq_lcl + state.c.ρq_rai) / state.c.ρ)
 
 _total_ice(state, cache, time) =
     _total_ice(state, cache, time, cache.atmos.microphysics_model)
@@ -602,7 +591,7 @@ _total_ice(
         ClimaAtmos.NonEquilibriumMicrophysics1M,
         ClimaAtmos.NonEquilibriumMicrophysics2M,
     },
-) = @. lazy((state.c.ρq_icl + state.c.ρq_sno) / state.c.ρ)
+) = @. ClimaAtmos.lazy((state.c.ρq_icl + state.c.ρq_sno) / state.c.ρ)
 
 """
     ClimaAtmos_MOSAiCAYiL_register_condensate_totals!()

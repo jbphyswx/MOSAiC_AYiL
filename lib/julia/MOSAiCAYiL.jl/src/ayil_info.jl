@@ -2,7 +2,7 @@
     ayil_info.jl
 
 Curated ice-usable domain tops. Not re-derived at runtime: the heights are a
-filter plus a per-day hand check collapsed onto 2500 m / 5000 m / the full
+filter plus a per-day hand check collapsed onto 1000 m, 2500 m, 5000 m or the full
 column. Days absent from the table error on [`best_simulation_top`](@ref).
 """
 
@@ -96,12 +96,11 @@ const RAW_BEST_SIMULATION_TOP_F = Dict{String, Float64}(
 )
 
 """
-Hand-collapsed domain tops [m] for the 76 days with comparable reference ice.
+Hand-collapsed domain tops [m] of the days with comparable reference ice.
 
-19 days are hand-set to 1000 m (2), 2500 m (12) or 5000 m (7) and 52 run the full column. 
+Each is the snapped filter top or a hand-set 1000 m, 2500 m or 5000 m; days removed by hand
+carry their reason beside the `delete!`.
 """
-
-
 const BEST_SIMULATION_TOP_F = let
     d = Dict{String, Float64}(RAW_BEST_SIMULATION_TOP_F)
 
@@ -147,7 +146,6 @@ const BEST_SIMULATION_TOP_F = let
     delete!(d, "20200726") # cloud top too short
     delete!(d, "20200902") # cloud top too short
     delete!(d, "20200906") # transitions from all liq to all preexisting ice right about about 1983. There's no physically good split.
-    delete!(d, "20200910") # cloud top too short
     delete!(d, "20200911") # cloud top too short
 
     d

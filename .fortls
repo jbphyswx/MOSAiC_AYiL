@@ -3,7 +3,7 @@
 # Run ./scripts/build_dales.sh once so these directories exist.
 ---
 include_dirs:
-  - MOSAiC_AYiL/build/src/program_modules
-  - MOSAiC_AYiL/build/src/library_modules
+  - dales_ayil/build/src/program_modules
+  - dales_ayil/build/src/library_modules
 source_dirs:
-  - MOSAiC_AYiL/src
+  - dales_ayil/src

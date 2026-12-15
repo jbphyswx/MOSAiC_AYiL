@@ -3,7 +3,8 @@
 
 DALES's own constants, for reconstructing quantities it produced.
 
-The readers reconstruct DALES-derived quantities — its `ω → w` conversion, its θ_l, etc
+The readers use them to reconstruct quantities DALES derived, such as its `ω → w` conversion
+and its θ_l.
 """
 
 """

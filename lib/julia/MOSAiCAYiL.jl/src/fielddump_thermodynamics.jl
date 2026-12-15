@@ -87,13 +87,12 @@ function _column_onto(field, z_col, t_col, z_want, t_want, bc)
 end
 
 """
-    fielddump_thermodynamics(fd, column; backend)
+    fielddump_thermodynamics(fd, column; backend, bc)
 
 `(; z, time, pressure, exner, temperature, density)` for a fielddump.
 
 `pressure` and `exner` are `(nz, nt)`, **not** three-dimensional: DALES has no 3-D pressure —
-`modfielddump.f90:325-328` broadcasts the slab-mean hydrostatic `presf(k)` over x and y — and
-storing it per point would cost hundreds of megabytes to hold a few hundred distinct numbers.
+`modfielddump.f90:325-328` broadcasts the slab-mean hydrostatic `presf(k)` over x and y.
 
 `temperature` is `Π θ_l + (L_v/c_p) q_l`, the equation DALES's own `tmp0` solves
 (`modthermodynamics.f90:568`), and `density` is `p/(R_d T_v)` with `q_vapour = q_tot − q_liq`

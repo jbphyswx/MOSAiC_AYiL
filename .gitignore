@@ -9,7 +9,7 @@ runs/
 runs
 runs/slurm_logs/
 
-MOSAiC_AYiL/build/
+dales_ayil/build/
 test/tmp_runs/
 
 # Local machine overrides
@@ -21,8 +21,8 @@ scripts/env.local
 *.001
 
 *.in
-!MOSAiC_AYiL/src/modversion.f90.in
-!MOSAiC_AYiL/config/modversion.f90.in
+!dales_ayil/src/modversion.f90.in
+!dales_ayil/config/modversion.f90.in
 *.out
 *.log
 

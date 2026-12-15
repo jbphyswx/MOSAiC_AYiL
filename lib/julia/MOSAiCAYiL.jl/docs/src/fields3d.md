@@ -57,7 +57,7 @@ A run with a different layout stitches correctly on the same code path.
 ## Vertical extent
 
 `namfielddump khigh` sets how many of the LES grid's 286 levels are written — 200 in the
-AYiL regeneration, reaching 2447 m — and `ncoarse` coarsens horizontally. Both are per-run
+AYiL namelists, reaching 2447 m — and `ncoarse` coarsens horizontally. Both are per-run
 namelist choices, so the extent of a fielddump comes from the file:
 
 ```julia
@@ -128,7 +128,6 @@ indexed, and a slice reads only the tiles it touches.
 
 **`pressure` and `exner` are `(nz, nt)`, not three-dimensional.** DALES has no 3D pressure:
 `modfielddump.f90:325-328` broadcasts the slab-mean hydrostatic `presf(k)` over `x` and `y`.
-Storing it per point would cost hundreds of megabytes to hold a few hundred distinct numbers.
 
 `temperature` is `Π θ_l + (L_v/c_p) q_l`, the equation DALES's own `tmp0` solves, and
 `density` is `p/(R_d T_v)` with no ice — matching `rhof`, **not** the anelastic `rhobf`.

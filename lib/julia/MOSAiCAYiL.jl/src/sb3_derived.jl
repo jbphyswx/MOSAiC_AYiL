@@ -188,10 +188,9 @@ nested by collector then collected, over the pairs of [`SB3_COLLISION_PAIRS`](@r
 `fall_speed` has no rain entry — rain sediments through
 [`SB3_SEDIMENTATION`](@ref)'s `a_tvsbc` form instead.
 
-Two rain entries look wrong and are not. `ventilation.rain.a0` is large because `(ν+b)/μ` is
-`−1.00003`, just off a pole of Γ — at exact `1/3` and `−2/3` it would be infinite, see
-[`SB3_PARTICLES`](@ref). `ventilation.rain.b0` is **negative**, the only one of the 108 that
-is, because its argument `(ν + 3b/2 + β/2)/μ` is `−0.101`, and Γ is negative on `(−1, 0)`.
+`ventilation.rain.a0` is large because `(ν+b)/μ` is `−1.00003`, just off a pole of Γ (see
+[`SB3_PARTICLES`](@ref)). `ventilation.rain.b0` is **negative**, the only one of the 108 that
+is: its argument `(ν + 3b/2 + β/2)/μ` is `−0.101`, and Γ is negative on `(−1, 0)`.
 """
 const SB3_DERIVED = _sb3_build_derived()
 

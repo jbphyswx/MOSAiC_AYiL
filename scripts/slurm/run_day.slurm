@@ -108,7 +108,7 @@ if [[ -n "${SLURM_TIMELIMIT:-}" && "${SLURM_TIMELIMIT}" == "00:30:00" ]]; then
   echo "WARN: 30:00 wall often means AYiL_SLURM_TIME override or bad runs/.ayil_wall_calibration — run: ./scripts/slurm_submit.sh --dry-run DATE" >&2
 fi
 
-if [[ "${AYiL_SLURM_BUILD:-0}" == "1" ]] || [[ ! -x "${DALES_BIN:-${REPO_ROOT}/MOSAiC_AYiL/build/src/dales4}" ]]; then
+if [[ "${AYiL_SLURM_BUILD:-0}" == "1" ]] || [[ ! -x "${DALES_BIN:-${REPO_ROOT}/dales_ayil/build/src/dales4}" ]]; then
   "${REPO_ROOT}/scripts/build_dales.sh"
 fi
 

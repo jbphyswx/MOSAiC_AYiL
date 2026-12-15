@@ -22,16 +22,15 @@ Mean mass maps to diameter as `D = a x^b` and to fall speed as `v = α x^β (ρ_
 [`MOSAiCAYiL.SB3_WARM_RAIN`](@ref), [`MOSAiCAYiL.SB3_COLLISION`](@ref) and the rest — one
 table per group of the Fortran.
 
-Two literals are load-bearing rather than approximate. Rain's `ν = −0.66667` and
-`μ = 0.33333` put the ventilation argument `(ν+b)/μ` at `−1.00003`, a hair off a pole of Γ:
+Rain's `ν = −0.66667` and `μ = 0.33333` are DALES's truncated decimals, and they put the
+ventilation argument `(ν+b)/μ` at `−1.00003`, just off a pole of Γ:
 
 ```@example micro
 rain = MA.SB3_PARTICLES.rain
 ((rain.ν + rain.b) / rain.μ, MA.SB3_DERIVED.ventilation.rain.a0)
 ```
 
-At exact `1/3` and `−2/3` that argument is exactly `−1` and the coefficient is infinite, so
-tidying the decimals would destroy rain evaporation rather than perturb it.
+At exact `1/3` and `−2/3` that argument is exactly `−1` and the coefficient is infinite.
 
 ## The constants DALES derives
 
@@ -53,7 +52,7 @@ MA.sb3_avent(1, rain.μ, rain.ν, rain.b)
 ```
 
 One of the 108 is negative — rain's `b0`, because its Γ argument falls in `(−1, 0)` where Γ
-itself is negative. That is faithful, not a defect.
+itself is negative.
 
 ## The process rates
 
@@ -64,9 +63,6 @@ place a limiter lives.
 ```@example micro
 MA.sb3_autoconversion_rate(1.0e-3, 5.0e-11, 1.0e-5)
 ```
-
-That separation is the point: a rate that silently returned a limited answer would look right
-and be wrong, and no comparison against the archive could tell.
 
 The ten collision routines share one kernel:
 
@@ -92,7 +88,6 @@ the `a_tvsbc` form, **with** a density correction.
 keys(MA.SB3_UNUSED)
 ```
 
-Each entry carries its value and why it is dead. Two would change a rate if taken for live
-settings: `E_ii_m = 0.1` is superseded by `E_ee_m = 1.0`, a factor of ten; and `a_v = 0.86`
+Each entry carries its value and why it is dead. Two differ from what ran: `E_ii_m = 0.1` is superseded by `E_ee_m = 1.0`, a factor of ten; and `a_v = 0.86`
 for cloud ice is ignored because `calc_avent` uses the module's `avf = 0.78` regardless of its
 argument.

@@ -22,7 +22,7 @@ fi
 unset _ayil_cfg_chunk _ayil_cfg_ntasks _ayil_cfg_day
 
 export MOSAiC_AYiL_ROOT
-export DALES_SRC="${DALES_SRC:-${MOSAiC_AYiL_ROOT}/MOSAiC_AYiL}"
+export DALES_SRC="${DALES_SRC:-${MOSAiC_AYiL_ROOT}/dales_ayil}"
 export DALES_BUILD="${DALES_BUILD:-${DALES_SRC}/build}"
 export DALES_BIN="${DALES_BIN:-${DALES_BUILD}/src/dales4}"
 

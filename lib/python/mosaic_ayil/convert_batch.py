@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ayil.convert import AYiL_COMPLETE, AYiL_RUNNING, convert_run
-from ayil.convert_stamps import fielddump_newer_than_zarr
-from ayil.fielddump import fielddump_has_snapshots, find_fielddump_tiles
+from mosaic_ayil.convert import AYiL_COMPLETE, AYiL_RUNNING, convert_run
+from mosaic_ayil.convert_stamps import fielddump_newer_than_zarr
+from mosaic_ayil.fielddump import fielddump_has_snapshots, find_fielddump_tiles
 
 _DATE_DIR = re.compile(r"^\d{8}$")
 
@@ -42,7 +42,6 @@ def convert_runs_batch(
     update_if_stale: bool = True,
     require_complete: bool = False,
     skip_active: bool = True,
-    repo_root: Path | None = None,
     log: logging.Logger | None = None,
     **convert_kwargs: Any,
 ) -> dict[str, list[str]]:
@@ -97,7 +96,6 @@ def convert_runs_batch(
                 expnr=expnr,
                 overwrite=True,
                 require_complete=require_complete,
-                repo_root=repo_root,
                 log=log,
                 **convert_kwargs,
             )

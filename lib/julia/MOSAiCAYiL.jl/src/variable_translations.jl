@@ -199,18 +199,20 @@ const BULKMICROSTAT3 = Dict{String, Tuple{String, String}}(
 
 The 52 variables of `tmser.001.nc`, as `raw => (description, units)`.
 
-They need a table rather than a rule: the names are irregular, and the file is on its own
-120-record 60 s axis where the profiles are 24 records of 300 s averages, so a bar must be
-averaged over five samples before it is compared with a profile integral.
+The names are irregular. The file is on its own 120-record 60 s axis where the profiles are
+24 records of 300 s averages, so a bar is averaged over five samples before it is compared
+with a profile integral.
 
-Units are the archive's own except `qtstr`, which the file labels `K` while calling it a
-humidity scale: it is `q* = -wq/ustar`, and the file's own `wq` (`kg/kg m/s`) and `ustar`
-(`m/s`) fix it at `kg/kg`.
+Units are the archive's own except two. `qtstr` is labelled `K` while called a humidity
+scale: it is `q* = -wq/ustar`, and the file's own `wq` (`kg/kg m/s`) and `ustar` (`m/s`) fix
+it at `kg/kg`. `sfc_precw_av` is labelled `kg/m^2 /s`, and DALES writes it as
+`1000 ρ (precep_l + precep_i)` (`modtimestat.f90:772-773`), which is `g/m^2/s`.
 
 Two of the archive's long names are unreliable, so the description is keyed on the variable
-name: `giwp_max` is announced as "Graupel Snow Ice-water path" and `sfc_precw_av` shares
-"Average surface precipitation" with `sfc_prec_av`, which is a different quantity in
-different units.
+name. `giwp_max` is announced as "Graupel Snow Ice-water path". `sfc_precw_av` and
+`sfc_prec_av` share "Average surface precipitation": both are the total, liquid plus ice, at
+the lowest level, the first as a mass flux and the second as the latent-heat flux
+`ρ (L_v precep_l + L_s precep_i)` (`:774-776`).
 
 `vtke` keeps its stated `kg/s` even though a vertical integral of a specific kinetic energy
 is `kg/s^2`; nothing in the archive settles which the values are.
@@ -222,8 +224,8 @@ const TMSER = Dict{String, Tuple{String, String}}(
     "zc_max" => ("cloud_top_height_max", "m"),
     "zi" => ("boundary_layer_height", "m"),
     "we" => ("entrainment_velocity", "m/s"),
-    "lwp_bar" => ("liquid_water_path_thermodynamic", "kg/m^2"),
-    "lwp_max" => ("liquid_water_path_thermodynamic_max", "kg/m^2"),
+    "lwp_bar" => ("liquid_water_path_saturation_adjustment", "kg/m^2"),
+    "lwp_max" => ("liquid_water_path_saturation_adjustment_max", "kg/m^2"),
     "wmax" => ("w_max", "m/s"),
     "vtke" => ("tke_vertical_integral", "kg/s"),
     "lmax" => ("q_liquid_max", "kg/kg"),
@@ -257,7 +259,7 @@ const TMSER = Dict{String, Tuple{String, String}}(
     "siwp_max" => ("q_snow_path_max", "kg/m^2"),
     "giwp_bar" => ("q_graupel_path", "kg/m^2"),
     "giwp_max" => ("q_graupel_path_max", "kg/m^2"),
-    "sfc_precw_av" => ("surface_precipitation_mass_flux", "kg/m^2/s"),
+    "sfc_precw_av" => ("surface_precipitation_mass_flux", "g/m^2/s"),
     "sfc_prec_av" => ("surface_precipitation_energy_flux", "W/m^2"),
     "SW_up_ca_TOA" => ("rsu_toa_clear", "W/m^2"),
     "SW_dn_ca_TOA" => ("rsd_toa_clear", "W/m^2"),
@@ -590,8 +592,7 @@ end
 The archive variable name that [`physical_name`](@ref) maps onto `physical`, the inverse
 of that translation for one file.
 
-Inverts `physical_name` over the file's own variables rather than reimplementing the
-mapping, so the two cannot drift apart. Errors when nothing matches, and errors naming
+Inverts `physical_name` over the file's own variables. Errors when nothing matches, and errors naming
 every candidate when more than one does: `profiles.001.nc` carries `q_rain` as both
 `sv002` and `qrmn`, and `n_rain` as both `sv001` and `nrrain` — the scalar output and
 `BULKMICROSTAT3` writing one quantity on two different time axes.
@@ -888,7 +889,9 @@ The same, from an archive file already open, so a caller reading many variables 
 day opens it once.
 
 `density` is the day's `rhof`, required when [`ρ_power`](@ref) is not `0` and
-`translate_units` is set; the date-taking method supplies it.
+`translate_units` is set; the date-taking method supplies it. `rhof` sits on the cell centres
+`zt`; a variable on the faces `zm` is converted with it interpolated linearly in height onto
+them, as DALES forms its half-level values, the surface face extrapolated.
 """
 function read_variable(
     ds::NC.NCDataset,
@@ -911,7 +914,8 @@ function read_variable(
                  Pass `density = dales_rhof(date; root).rhof`, or read it with \
                  `translate_units = false`.",
             )
-            data = data .* density .^ power
+            ρ = "zm" in NC.dimnames(var) ? _on_faces(ds, density) : density
+            data = data .* ρ .^ power
         else
             # the values were left as the archive holds them, so the units must
             # say so too rather than reporting the conversion that did not happen
@@ -927,6 +931,15 @@ function read_variable(
         time = time[2:end]
     end
     return (; raw, description, z, time, data, units, long_name)
+end
+
+function _on_faces(ds::NC.NCDataset, density::AbstractMatrix)
+    zt, zm = vec(Array(ds["zt"])), vec(Array(ds["zm"]))
+    return reduce(
+        hcat,
+        interpolate_1d(zm, zt, view(density, :, t); bc = ExtrapolateBoundaryCondition())
+        for t in axes(density, 2)
+    )
 end
 
 # --- Derived quantities ----------------------------------------------------- #

@@ -3,7 +3,8 @@
 """
     open_zarr(source; consolidated = true)
 
-A Zarr store as `(; vars, coords, dims, units, attrs, source)`, reading no field data.
+A Zarr store as `(; vars, coords, dims, units, attrs, variable_attrs, source)`, reading no
+field data. `variable_attrs` holds each variable's own attributes.
 
 Mirrors [`open_fielddump`](@ref): `vars` maps canonical name to a lazily-indexed array.
 Zarr.jl presents a store's axes in the reverse of the order they are written in, so a

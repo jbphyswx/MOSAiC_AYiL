@@ -38,10 +38,10 @@ const _LACZ_XINF = 1.79e308
     lacz_gamma(x)
 
 Γ(x) for a real argument, as `modglobal.f90:503-743` computes it — the Cody & Stoltz
-rational-minimax GAMMA, accurate to at least 20 significant digits.
+GAMMA, whose rational approximations hold Γ to 20 significant digits (`:512-513`); the
+`Float64` result carries about 16.
 
-Returns `1.79e308` at a pole or on overflow, which is the Fortran's error value rather than
-an exception. `Float64` throughout, as DALES declares it `REAL(dp)`.
+Returns `1.79e308`, the Fortran's error value, at a pole or on overflow. `Float64` throughout, as DALES declares it `REAL(dp)`.
 
 This is the routine that produced the archive's SB3 constants, so [`SB3_DERIVED`](@ref)
 reproduces them by construction.

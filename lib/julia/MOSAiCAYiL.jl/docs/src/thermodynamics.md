@@ -17,8 +17,7 @@ MA.R_d(b), MA.cp_d(b), MA.L_v0(b), MA.molmass_ratio(b)
 
 Every constant is read from [`MOSAiCAYiL.DALES_CONSTANTS`](@ref), which is transcribed from
 `modglobal.f90:73-101` and `modmicrodata3.f90:163-164`. `molmass_ratio` is `ε = R_d/R_v ≈
-0.622`, the way DALES writes it everywhere; the reciprocal 1.608 is equally common elsewhere
-and silently wrong here.
+0.622`, as DALES writes it everywhere.
 
 Each verb takes an optional `FT`:
 

@@ -46,8 +46,7 @@ zero below `1e-8 kg/m³`.
 
 ## The correlated-k tables
 
-The k-distributions are 6820 numbers across 23 gas blocks, and nothing in this package
-computes radiation, so they are behind a reader rather than committed:
+The k-distributions, 6820 numbers across 23 gas blocks, are read from the day's files:
 
 ```julia
 ckd = MA.read_ckd("20200503")

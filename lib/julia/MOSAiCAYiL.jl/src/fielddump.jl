@@ -36,8 +36,7 @@ end
 
 The open tile files of one fielddump, opened on first use and shared by all its variables.
 
-A tile open costs about 6 ms, so a day of 40 tiles read variable by variable would spend
-seconds reopening the same files. [`close_fielddump`](@ref) closes them.
+[`close_fielddump`](@ref) closes them.
 """
 struct FielddumpHandles
     open::Dict{String, NC.NCDataset}
@@ -54,7 +53,6 @@ tile_dataset(h::FielddumpHandles, path::AbstractString) =
 function Base.close(h::FielddumpHandles)
     lock(h.lock) do
         foreach(close, values(h.open))
-        empty!(h.open)
     end
     return nothing
 end
@@ -161,8 +159,7 @@ end
 
 `(; ix, iy)` — the sorted distinct rank indices, i.e. the MPI decomposition the run used.
 
-Read from the tiles rather than assumed: production AYiL is y-only over 40 ranks, but a
-smoke run is not, and a hardcoded layout would silently mis-stitch it.
+Read from the tiles: production AYiL is y-only over 40 ranks, and a smoke run is not.
 """
 fielddump_decomposition(tiles) =
     (; ix = sort!(unique(t.ix for t in tiles)), iy = sort!(unique(t.iy for t in tiles)))
@@ -282,7 +279,8 @@ The 3D fields of one simulation as `(; dims, coords, fields, units)`.
 
 `source` is either a directory of `fielddump` tiles, which are stitched onto the global
 grid, or a single file, which is read as it stands. `vars` selects variables by their
-**canonical** name ([`fielddump_physical_name`](@ref)); `nothing` reads them all.
+**canonical** name ([`fielddump_physical_name`](@ref)) or by the name in the file; `nothing`
+reads them all.
 `rename` is [`open_fielddump`](@ref)'s, and applies before `vars` selects.
 
 `fields` maps canonical name to an array whose axes are named in `dims[name]`, so a

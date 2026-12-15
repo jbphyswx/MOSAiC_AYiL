@@ -4,10 +4,8 @@
 # (`using Distributed`); `tmap`, `tforeach`, `tmapreduce`, `treduce`, `tmap!` and `tcollect`
 # from `MOSAiCAYiLOhMyThreadsExt` (`using OhMyThreads`).
 #
-# Reading this archive is bound by a lock: netcdf-c is not thread safe, and since
-# NCDatasets 0.14.12 one process-global `ReentrantLock` serializes every one of its C
-# calls
-#
+# Threads do not speed up reading the archive: the netCDF library reads one call at a time
+# per process.
 
 """Items of `collection` as an indexable vector, which `tmap` requires and `pmap` orders by."""
 _parallel_items(c::AbstractArray) = c
@@ -35,7 +33,7 @@ function pforeach end
 function pmapreduce end
 
 """
-    addprocs(n; kwargs...)
+    addprocs(n = max(1, Sys.CPU_THREADS - 1); load = true, kwargs...)
 
 Add `n` worker processes with `MOSAiCAYiL` loaded on each, returning their ids.
 """

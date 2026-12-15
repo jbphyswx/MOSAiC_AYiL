@@ -8,14 +8,14 @@ import sys
 import time
 from pathlib import Path
 
-from ayil.fielddump import fielddump_has_snapshots, find_fielddump_tiles, merge_fielddump
-from ayil.logging_utils import human_bytes, setup_logging
-from ayil.paths import find_repo_root, resolve_output_path, resolve_run_dir
-from ayil.thermo import add_thermo_derivatives_for_run
+from mosaic_ayil.fielddump import fielddump_has_snapshots, find_fielddump_tiles, merge_fielddump
+from mosaic_ayil.logging_utils import human_bytes, setup_logging
+from mosaic_ayil.paths import find_repo_root, resolve_output_path, resolve_run_dir
+from mosaic_ayil.thermo import add_thermo_derivatives_for_run
 from zarr.codecs import BloscCodec
 
-from ayil.convert_stamps import fielddump_newer_than_zarr, fielddump_source_stamp, stamp_to_attrs
-from ayil.zarr_store import FIELDDUMP_CHUNKS_CENTER, write_dataset_zarr
+from mosaic_ayil.convert_stamps import fielddump_newer_than_zarr, fielddump_source_stamp, stamp_to_attrs
+from mosaic_ayil.zarr_store import FIELDDUMP_CHUNKS_CENTER, write_dataset_zarr
 
 AYiL_COMPLETE = ".ayil_complete"
 AYiL_RUNNING = ".ayil_running"
@@ -67,7 +67,6 @@ def convert_run(
     consolidated: bool = True,
     codec: BloscCodec | None = None,
     log: logging.Logger | None = None,
-    repo_root: Path | None = None,
 ) -> Path:
     """
     Merge fielddump tiles under ``run_dir`` and write a Zarr store.
@@ -132,15 +131,8 @@ def convert_run(
     )
 
     if add_thermo:
-        root = repo_root if repo_root is not None else find_repo_root()
         log.info("Add thermo (fielddump if present, else offline from thl/ql/qt)")
-        ds = add_thermo_derivatives_for_run(
-            ds,
-            run_dir,
-            expnr=expnr,
-            repo_root=root,
-            log=log,
-        )
+        ds = add_thermo_derivatives_for_run(ds, run_dir, expnr=expnr, log=log)
 
     ds.attrs.update(stamp_to_attrs(stamp))
 
@@ -189,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Merge DALES fielddump tiles into Zarr stores under runs/YYYYMMDD/data.zarr.",
         epilog=(
             "With no run directories, converts every runs/YYYYMMDD that has fielddump tiles:\n"
-            "  python -m ayil.convert\n"
+            "  python -m mosaic_ayil.convert\n"
             "  ./scripts/convert_to_zarr.sh\n"
             "Skips days still running; skips up-to-date data.zarr; rewrites when fielddump grew."
         ),
@@ -282,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if len(args.run_dirs) == 0:
-        from ayil.convert_batch import convert_runs_batch, discover_run_dirs
+        from mosaic_ayil.convert_batch import convert_runs_batch, discover_run_dirs
 
         runs_root = repo_root / "runs"
         run_dirs = discover_run_dirs(runs_root)
@@ -302,7 +294,6 @@ def main(argv: list[str] | None = None) -> int:
         log.info("Batch convert: %d run(s) under %s", len(run_dirs), runs_root)
         results = convert_runs_batch(
             run_dirs,
-            repo_root=repo_root,
             log=log,
             skip_active=not args.allow_running,
             **convert_kw,
@@ -352,7 +343,6 @@ def main(argv: list[str] | None = None) -> int:
             run_dir,
             output=output,
             allow_running=args.allow_running,
-            repo_root=repo_root,
             log=log,
             **convert_kw,
         )

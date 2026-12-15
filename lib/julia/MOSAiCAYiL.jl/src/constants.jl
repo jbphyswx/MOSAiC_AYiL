@@ -25,7 +25,7 @@ const PROFILES_TIME = PROFILES_T0_S:PROFILES_DT_S:PUBLISHED_RUNTIME_S
 """`tmser.001.nc` output interval [s], `&namtimestat dtav`."""
 const TMSER_DT_S = 60
 
-"""Fielddump interval [s], `&namfielddump dtav`, for this repo's 3 h regeneration."""
+"""Fielddump interval [s], the AYiL namelists' `&namfielddump dtav`."""
 const FIELDDUMP_DT_S = 1800
 
 """Paper Appendix C evaluation time [s] (1.5 h)."""

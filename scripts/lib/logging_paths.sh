@@ -4,7 +4,7 @@
 #   dales.log      DALES MPI stdout/stderr (namoptions run)
 #   progress.log   Local run_local.sh progress lines
 #   slurm.out      Slurm job stdout + stderr (single file)
-#   convert.log    python -m ayil.convert
+#   convert.log    python -m mosaic_ayil.convert
 #   smoke.log      smoke_test.sh
 #
 # Source after config.sh. Do not execute directly.

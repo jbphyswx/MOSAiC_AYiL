@@ -23,8 +23,8 @@ const DRY_AIR_NUDGE_THRESHOLD = NAMELIST.qtthres
 """
     inversion_height(ᶜθ_l, z, z_min, z_max)
 
-The height [m] of the largest `∂θ_l/∂z` on the levels with `z_min < z < z_max`,
-by the centred difference `(θ_l[k+1] - θ_l[k-1]) / (z[k+1] - z[k-1])`.
+The height [m] of the largest `∂θ_l/∂z` on the levels `k = 2 … n − 2` with
+`z_min < z < z_max`, by the centred difference `(θ_l[k+1] - θ_l[k-1]) / (z[k+1] - z[k-1])`.
 
 `0` when no level lies in the window. The centred difference places the maximum
 one level below a sharp jump in `θ_l`, which is a property of the DALES algorithm
@@ -35,7 +35,8 @@ function inversion_height(ᶜθ_l, z, z_min, z_max)
     FT = eltype(ᶜθ_l)
     best = typemin(FT)
     k_inv = 0
-    @inbounds for k in 2:(n - 1)
+    # DALES stops at k < kmax - 1 (modtestbed.f90:1528)
+    @inbounds for k in 2:(n - 2)
         z[k] > z_min || continue
         z[k] < z_max || break
         gradient = (ᶜθ_l[k + 1] - ᶜθ_l[k - 1]) / FT(z[k + 1] - z[k - 1])

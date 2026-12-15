@@ -4,7 +4,7 @@
 
 This directory is **`MOSAiC_AYiL`**, not stock upstream DALES. Fortran and output schema differ.
 
-**All changes from upstream are listed in [MOSAiC_AYiL_FORK.md](MOSAiC_AYiL_FORK.md)** (including the `modfielddump.f90` warm-start / `tnext` fix required when `AYiL_CHUNK_SIM_SEC` &lt; `namfielddump` `dtav`).
+**All changes from upstream are listed in [MOSAiC_AYIL_FORK.md](MOSAiC_AYIL_FORK.md)** (including the `modfielddump.f90` warm-start / `tnext` fix required when `AYiL_CHUNK_SIM_SEC` &lt; `namfielddump` `dtav`).
 
 After `git pull`: `./scripts/build_dales.sh` from the repo root.
 

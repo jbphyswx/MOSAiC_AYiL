@@ -5,7 +5,7 @@ The filters behind [`BEST_SIMULATION_TOP_F`](@ref): where a day's reference ice
 stops being reproducible, hence how high that day can be simulated, and where its
 cloud top sits.
 
-Runnable, so the tables in `ayil_info.jl` can be re-derived rather than trusted.
+[`best_z_maxs`](@ref) re-derives the raw table in `ayil_info.jl`.
 SB3 size/fall coefficients are [`SB3_PARTICLES`](@ref) in `microphysics.jl`.
 """
 
@@ -112,9 +112,8 @@ end
 
 # --- Filters ---------------------------------------------------------------- #
 #
-# Each takes the shared fields and returns `(; valid, z_max)`. A driver caps the
-# day at the smallest `z_max` any filter allows, so each does its own trim and its
-# own cloud check rather than relying on a combined flag.
+# Each takes the shared fields and returns `(; valid, z_max)` from its own trim and cloud
+# check. A driver caps the day at the smallest `z_max` any filter allows.
 
 """No constraint; the column's own top. The identity of the filter set."""
 identity_filter(fields) = (; valid = true, z_max = last(fields.z))
@@ -246,16 +245,11 @@ Clouds sitting against the cap are walked down past, so a sliced cloud does not 
 a day whose cloud is entirely against the boundary has no top to report and is returned in
 `failed` rather than given one derived from the cut.
 
-`z_tops` is the cap per day. It defaults to [`BEST_SIMULATION_TOP_F`](@ref), the
-heights days are actually simulated to, but the caps the filters themselves
-produced ([`best_z_maxs`](@ref)) are a different and equally sensible choice, so
-it is an argument rather than wired in.
+`z_tops` is the cap per day, [`BEST_SIMULATION_TOP_F`](@ref) by default;
+[`best_z_maxs`](@ref) gives the filters' own caps.
 
-`time_inds` spans the whole record here, unlike the ice filters' opening window:
-where the cloud reaches is a question about the run, not about its initialization,
-and restricting it puts the top hundreds to thousands of metres too low. With the
-full record and the filters' own caps this reproduces every one of the 24
-hand-checked days, `FAILED` cases included.
+`time_inds` spans the whole record by default. The ice filters' opening window puts the top
+hundreds to thousands of metres too low.
 
 `mapper` is how the days are walked: `map` serially, or [`MOSAiCAYiL.pmap`](@ref)
 across worker processes.

@@ -2,7 +2,7 @@
 
 MOSAiC_AYiL’s main product is **3D `fielddump`** (`namfielddump` `dtav = 1800` s → **6** snapshots per **10800** s day). Slurm runs many short **warm-started** segments per day. That combination needs clear rules.
 
-**Fork changes in DALES:** [MOSAiC_AYiL/MOSAiC_AYiL_FORK.md](../MOSAiC_AYiL/MOSAiC_AYiL_FORK.md) — read before editing Fortran or blaming “sync/Zarr”.
+**Fork changes in DALES:** [dales_ayil/MOSAiC_AYIL_FORK.md](../dales_ayil/MOSAiC_AYIL_FORK.md) — read before editing Fortran or blaming “sync/Zarr”.
 
 ---
 

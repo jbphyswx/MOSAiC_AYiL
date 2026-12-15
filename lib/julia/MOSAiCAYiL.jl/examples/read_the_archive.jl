@@ -32,7 +32,7 @@ function one_variable_from_each_product()
     )
         f = MA.read_variable(raw, "20200503"; file = product)
         println(
-            "  ", rpad(String(product), 9), rpad(raw, 18), rpad(f.description, 34),
+            "  ", rpad(String(product), 9), rpad(raw, 18), rpad(f.description, 41),
             rpad(f.units, 10), "size ", size(f.data),
         )
     end

@@ -14,7 +14,7 @@
 #
 # Every constant below is DALES's own, cited to the file and line it comes from. DALES holds
 # the latent heats *constant*, so no heat capacities of vapour, liquid or ice appear: a caller
-# wanting a temperature-dependent latent heat passes `Δcp` to `latent_heat_generic` explicitly
+# wanting a temperature-dependent latent heat passes `Δcp` to `latent_heat_generic` explicitly.
 
 # ============================================================================================ #
 
@@ -130,8 +130,7 @@ struct Ice <: AbstractPhase end
 # Default backend: the physics of the AYiL runs.
 #
 # Constants are DALES's, from `modglobal.f90:73-101`; the SB3 sublimation latent heat is
-# `modmicrodata3.f90:163-164`. They are read from `DALES_CONSTANTS` rather than restated so a
-# correction there cannot leave a stale copy here.
+# `modmicrodata3.f90:163-164`. They are read from `DALES_CONSTANTS`.
 # ============================================================================================ #
 
 @inline R_d(::DefaultThermodynamicsBackend, ::Type{FT} = Float64) where {FT} = FT(DALES_CONSTANTS.R_d)
@@ -156,8 +155,8 @@ struct Ice <: AbstractPhase end
     molmass_ratio(backend, FT)
 
 `ε = M_v/M_d`, which DALES writes as `rd/rv` everywhere it appears (`modcape.f90:282`,
-`modsurface.f90:1319`). Computed rather than stored so it cannot disagree with the gas
-constants; ≈ 0.622, **not** the reciprocal 1.608.
+`modsurface.f90:1319`). Computed from the gas constants; ≈ 0.622, **not** the reciprocal
+1.608.
 """
 @inline molmass_ratio(b::DefaultThermodynamicsBackend, ::Type{FT} = Float64) where {FT} =
     R_d(b, FT) / R_v(b, FT)
@@ -177,8 +176,8 @@ constants; ≈ 0.622, **not** the reciprocal 1.608.
 # Two formulations, because DALES uses two. The interior thermodynamics evaluates Murphy & Koop
 # (2005) — `modglobal.f90:348-351` tabulates it on 0.2 K and `modthermodynamics.f90` interpolates
 # — while `modsurface.f90` uses Tetens/Murray (1967) at every one of its ten saturation sites.
-# They differ by a few tenths of a percent near 273 K and by more in the cold, so which one is
-# used where is part of reproducing the archive, not an implementation detail.
+# Over liquid, Tetens is below Murphy & Koop by 0.14 % at 273.15 K, 0.45 % at 260 K and 1.9 % at
+# 240 K.
 
 """
     saturation_vapor_pressure_liq(backend, T)
