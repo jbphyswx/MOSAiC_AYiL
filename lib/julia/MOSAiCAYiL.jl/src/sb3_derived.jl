@@ -194,27 +194,7 @@ is: its argument `(ν + 3b/2 + β/2)/μ` is `−0.101`, and Γ is negative on `(
 """
 const SB3_DERIVED = _sb3_build_derived()
 
-"""
-    sb3_collision_pair(a, b)
-
-The twelve constants a collision between species `a` and `b` is built from, as
-`modbulkmicro3.f90:6938-6960` assembles them: `(; σ_a, σ_b, δ_0a, δ_0ab, δ_0b, δ_1ab, δ_1b,
-θ_0a, θ_0ab, θ_0b, θ_1ab, θ_1b)`.
-
-`a` is the collector and `b` the collected, so the pair is ordered — `sb3_collision_pair(:snow,
-:cloud_liquid)` is riming, and the reverse is not a pair DALES forms.
-
-The collision efficiency is **not** here: it depends on the process rather than the pair, with
-`ice_aggr3` using `E_ee_m` where `coll_ici3` uses `E_i_m` for the same two species.
-"""
-function sb3_collision_pair(a::Symbol, b::Symbol)
-    haskey(SB3_COLLISION_PAIRS, a) ||
-        error("`$a` collects nothing in SB3; the collectors are \
-               $(join(keys(SB3_COLLISION_PAIRS), ", ")).")
-    b in SB3_COLLISION_PAIRS[a] || error(
-        "SB3 forms no `$a`–`$b` pair; `$a` collects \
-         $(join(SB3_COLLISION_PAIRS[a], ", ")).",
-    )
+function _sb3_build_collision_pair(a::Symbol, b::Symbol)
     d, θ = SB3_DERIVED.δ_pair[a][b], SB3_DERIVED.θ_pair[a][b]
     return (;
         σ_a = SB3_PARTICLES[a].σ_v,
@@ -230,6 +210,46 @@ function sb3_collision_pair(a::Symbol, b::Symbol)
         θ_1ab = θ.k1,
         θ_1b = SB3_DERIVED.θ_self[b].k1,
     )
+end
+
+# the (collector, collected) pairs, and the constants of each in the same order and one type
+const _SB3_PAIRS =
+    Tuple((a, b) for a in keys(SB3_COLLISION_PAIRS) for b in SB3_COLLISION_PAIRS[a])
+const _SB3_PAIR_CONSTANTS = map(pair -> _sb3_build_collision_pair(pair...), _SB3_PAIRS)
+
+# position in `_SB3_PAIRS`, 0 when DALES forms no such pair
+Base.@assume_effects :foldable function _sb3_pair_index(a::Symbol, b::Symbol)
+    for i in eachindex(_SB3_PAIRS)
+        _SB3_PAIRS[i] === (a, b) && return i
+    end
+    return 0
+end
+
+"""
+    sb3_collision_pair(a, b)
+
+The twelve constants a collision between species `a` and `b` is built from, as
+`modbulkmicro3.f90:6938-6960` assembles them: `(; σ_a, σ_b, δ_0a, δ_0ab, δ_0b, δ_1ab, δ_1b,
+θ_0a, θ_0ab, θ_0b, θ_1ab, θ_1b)`.
+
+`a` is the collector and `b` the collected, so the pair is ordered — `sb3_collision_pair(:snow,
+:cloud_liquid)` is riming, and the reverse is not a pair DALES forms.
+
+The collision efficiency is **not** here: it depends on the process rather than the pair, with
+`ice_aggr3` using `E_ee_m` where `coll_ici3` uses `E_i_m` for the same two species.
+"""
+function sb3_collision_pair(a::Symbol, b::Symbol)
+    i = _sb3_pair_index(a, b)
+    if i == 0
+        haskey(SB3_COLLISION_PAIRS, a) ||
+            error("`$a` collects nothing in SB3; the collectors are \
+                   $(join(keys(SB3_COLLISION_PAIRS), ", ")).")
+        error(
+            "SB3 forms no `$a`–`$b` pair; `$a` collects \
+             $(join(SB3_COLLISION_PAIRS[a], ", ")).",
+        )
+    end
+    return _SB3_PAIR_CONSTANTS[i]
 end
 
 """

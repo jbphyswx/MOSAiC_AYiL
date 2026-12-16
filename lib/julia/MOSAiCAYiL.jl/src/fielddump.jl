@@ -128,7 +128,7 @@ The canonical name of a fielddump variable: `sv001`…`sv012` become their
 """
 function fielddump_physical_name(raw::AbstractString)
     m = match(r"^sv(\d{3})$", raw)
-    m === nothing || return _sb3_physical(m.captures[1])
+    m === nothing || return _sb3_physical(m)
     return String(raw)
 end
 
@@ -143,10 +143,10 @@ function fielddump_tiles(run_dir::AbstractString; expnr::AbstractString = "001")
     for name in readdir(run_dir)
         m = match(FIELDDUMP_TILE_PATTERN, name)
         m === nothing && continue
-        m.captures[3] == expnr || continue
+        ix, iy, tile_expnr = something.(m.captures)
+        tile_expnr == expnr || continue
         push!(tiles, (; path = joinpath(run_dir, name),
-                        ix = parse(Int, m.captures[1]),
-                        iy = parse(Int, m.captures[2])))
+                        ix = parse(Int, ix), iy = parse(Int, iy)))
     end
     isempty(tiles) && error(
         "No `fielddump.III.JJJ.$expnr.nc` tiles in $run_dir.",
@@ -279,8 +279,7 @@ The 3D fields of one simulation as `(; dims, coords, fields, units)`.
 
 `source` is either a directory of `fielddump` tiles, which are stitched onto the global
 grid, or a single file, which is read as it stands. `vars` selects variables by their
-**canonical** name ([`fielddump_physical_name`](@ref)) or by the name in the file; `nothing`
-reads them all.
+**canonical** name ([`fielddump_physical_name`](@ref)); `nothing` reads them all.
 `rename` is [`open_fielddump`](@ref)'s, and applies before `vars` selects.
 
 `fields` maps canonical name to an array whose axes are named in `dims[name]`, so a
@@ -299,8 +298,8 @@ function load_fielddump(
 )
     return open_fielddump(source; expnr, rename) do fd
         fields = Dict{String, Array}()
-        for (name, v) in fd.vars
-            (vars === nothing || name in vars || v.raw in vars) || continue
+        for name in (vars === nothing ? keys(fd.vars) : vars)
+            v = fd.vars[name]
             idx = ntuple(k -> v.dims[k] == "time" ? time_indices : Colon(), ndims(v))
             fields[name] = v[idx...]
         end

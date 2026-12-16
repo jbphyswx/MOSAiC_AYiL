@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-_REPO_MARKERS = ("ayil_config_input_results", "scripts/reproduce.sh")
-
-
 def find_repo_root(start: Path | None = None) -> Path:
     """
-    Walk upward from ``start`` (or this file) for a directory that looks like the repo root.
-    Falls back to ``Path.cwd()`` if markers are not found.
+    ``start``, or the nearest directory above this file, that holds
+    ``ayil_config_input_results`` and ``scripts``; the current directory when there is none.
     """
     candidates: list[Path] = []
     if start is not None:

@@ -53,10 +53,13 @@ const SB3_DESCRIPTION = Dict{String, String}(
     "sv012" => "graupel mass",
 )
 
-_sb3_physical(index) =
-    get(SB3_TO_PHYSICAL, "sv" * index) do
-        error("sv$index is not one of DALES's twelve SB3 scalars")
+# the match's first group is the scalar's three digits
+function _sb3_physical(m::RegexMatch)
+    raw = "sv" * something(m[1])
+    return get(SB3_TO_PHYSICAL, raw) do
+        error("$raw is not one of DALES's twelve SB3 scalars")
     end
+end
 
 # --- Microphysics process rates --------------------------------------------- #
 
@@ -483,7 +486,7 @@ function mphys_name(raw::AbstractString)
     haskey(MPHYS_DIAGNOSTIC, raw) && return MPHYS_DIAGNOSTIC[raw]
     m = match(r"^d(q|n)_([a-z]+)_(.+)$", raw)
     if m !== nothing
-        kind, species_code, process_code = m.captures
+        kind, species_code, process_code = something.(m.captures)
         species = get(SB3_SPECIES, species_code) do
             error("$raw: species code `$species_code` is not an SB3 species")
         end
@@ -494,9 +497,9 @@ function mphys_name(raw::AbstractString)
     end
     m = match(r"^dth(l?)_(.+)$", raw)
     if m !== nothing
-        liquid, process_code = m.captures
-        process = get(THETA_PROCESS, process_code) do
-            error("$raw: process code `$process_code` is not a theta process")
+        liquid, theta_code = something.(m.captures)
+        process = get(THETA_PROCESS, theta_code) do
+            error("$raw: process code `$theta_code` is not a theta process")
         end
         return string(isempty(liquid) ? "theta" : "thetal", "_tendency_", process)
     end
@@ -513,7 +516,7 @@ function samptend_name(raw::AbstractString)
     haskey(SAMPTEND_IRREGULAR, raw) && return SAMPTEND_IRREGULAR[raw]
     m = match(r"^(thl|qt|qr|nr|u|v|w)tend([a-z]+)$", raw)
     m === nothing && return nothing
-    field_code, rest = m.captures
+    field_code, rest = something.(m.captures)
     for sample_code in SAMPTEND_SAMPLES
         endswith(rest, sample_code) || continue
         process_code = rest[1:(end - length(sample_code))]
@@ -566,17 +569,17 @@ function physical_name(raw::AbstractString, file::Symbol)
     end
     haskey(BULKMICROSTAT3, raw) && return first(BULKMICROSTAT3[raw])
     m = match(r"^sv(\d{3})$", raw)
-    m === nothing || return _sb3_physical(m.captures[1])
+    m === nothing || return _sb3_physical(m)
     m = match(r"^sv(\d{3})2r$", raw)
-    m === nothing || return _sb3_physical(m.captures[1]) * "_variance_resolved"
+    m === nothing || return _sb3_physical(m) * "_variance_resolved"
     m = match(r"^svp(\d{3})$", raw)
-    m === nothing || return _sb3_physical(m.captures[1]) * "_tendency"
+    m === nothing || return _sb3_physical(m) * "_tendency"
     m = match(r"^svpt(\d{3})$", raw)
-    m === nothing || return _sb3_physical(m.captures[1]) * "_tendency_turbulence"
+    m === nothing || return _sb3_physical(m) * "_tendency_turbulence"
     m = match(r"^wsv(\d{3})([rst])$", raw)
     if m !== nothing
         kind = Dict("r" => "resolved", "s" => "sfs", "t" => "total")
-        return _sb3_physical(m.captures[1]) * "_flux_" * kind[m.captures[2]]
+        return _sb3_physical(m) * "_flux_" * kind[m.captures[2]]
     end
     name = mphys_name(raw)
     name === nothing || return name

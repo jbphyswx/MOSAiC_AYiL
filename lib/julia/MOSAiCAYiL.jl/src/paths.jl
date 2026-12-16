@@ -77,7 +77,7 @@ function artifact_root()
         try
             LazyArtifacts.ensure_artifact_installed(ARTIFACT_NAME, _artifacts_toml())
         catch err
-            meta = Artifacts.artifact_meta(ARTIFACT_NAME, _artifacts_toml())
+            meta = something(Artifacts.artifact_meta(ARTIFACT_NAME, _artifacts_toml()))
             source = get(meta, "zenodo_zip", nothing)
             isnothing(source) && rethrow()
             @warn "Julia artifact install failed; trying the Zenodo ZIP" exception =
@@ -106,8 +106,7 @@ end
 Whether the default artifact (already on disk) or `root` can serve day files.
 Does not download.
 """
-data_available() =
-    artifact_installed() && _has_scm_in(Artifacts.artifact_path(_artifact_hash()))
+data_available() = artifact_installed() && _has_scm_in(artifact_root())
 data_available(root::AbstractString) = isdir(root) && _has_scm_in(root)
 
 """Published AYiL dates whose day directory exists under `root`."""

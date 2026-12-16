@@ -45,8 +45,7 @@ Test.@testset "load_fielddump selects, and matches the lazy read" begin
         Test.@test one.fields["thl"] == f.expected["thl"][:, :, :, 1:1]
         Test.@test length(one.coords["time"]) == 1
 
-        # selecting nothing would otherwise return an empty result
-        Test.@test_throws ErrorException MA.load_fielddump(dir; vars = ["nope"])
+        Test.@test_throws KeyError MA.load_fielddump(dir; vars = ["thl", "nope"])
     end
 end
 
